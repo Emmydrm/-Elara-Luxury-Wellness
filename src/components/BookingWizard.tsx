@@ -106,37 +106,52 @@ export default function BookingWizard({ initialServiceId, onSuccessClose }: Book
 
   // Process selected gift card files with progress indicators and compression
   const validateAndProcessGiftCardFile = (file: File, side: "front" | "back") => {
+    console.log(`[GiftCardUpload] Started validation for ${side} image:`, { name: file.name, type: file.type, size: file.size });
+    
+    // Validate file extension and MIME type
+    const fileExt = file.name.split('.').pop()?.toLowerCase();
+    const validExts = ["jpg", "jpeg", "png", "webp"];
     const validTypes = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
-    if (!validTypes.includes(file.type)) {
-      setError("Unsupported file format. Please upload JPG, JPEG, PNG, or WEBP images.");
+    
+    if (!validTypes.includes(file.type) && (!fileExt || !validExts.includes(fileExt))) {
+      const formatError = `Unsupported file format: ${file.type || "unknown"}. Please upload a JPG, JPEG, PNG, or WEBP image.`;
+      console.error(`[GiftCardUpload] Error: ${formatError}`);
+      setError(formatError);
       return;
     }
     
+    // 10MB file limit validation
     const maxSize = 10 * 1024 * 1024; // 10MB
     if (file.size > maxSize) {
-      setError("File size exceeds the 10MB limit. Please upload a smaller image.");
+      const sizeError = `File size (${(file.size / (1024 * 1024)).toFixed(2)}MB) exceeds the 10MB limit. Please upload a smaller image.`;
+      console.error(`[GiftCardUpload] Error: ${sizeError}`);
+      setError(sizeError);
       return;
     }
     
     const setProgress = side === "front" ? setFrontUploadProgress : setBackUploadProgress;
     setProgress(15);
+    console.log(`[GiftCardUpload] File is valid. Reading file contents into memory...`);
     
     const reader = new FileReader();
     reader.onprogress = (event) => {
       if (event.lengthComputable) {
         const percent = Math.round((event.loaded / event.total) * 35) + 15;
         setProgress(percent);
+        console.log(`[GiftCardUpload] FileReader loading progress for ${side}: ${percent}%`);
       }
     };
     
     reader.onloadend = async () => {
       try {
+        console.log(`[GiftCardUpload] FileReader finished loading ${side} image. Initiating client-side compression...`);
         const base64Data = reader.result as string;
         setProgress(60);
         
         // Compress large image securely before storage
         const compressedBase64 = await compressImage(base64Data);
         setProgress(100);
+        console.log(`[GiftCardUpload] Client-side compression completed for ${side} image.`);
         
         const fileObj = {
           name: file.name,
@@ -152,11 +167,20 @@ export default function BookingWizard({ initialServiceId, onSuccessClose }: Book
         
         setTimeout(() => setProgress(null), 600);
         setError(null);
-      } catch (err) {
-        setError("Error processing and compressing the image.");
+        console.log(`[GiftCardUpload] ${side.toUpperCase()} image successfully prepared in client state and cleared errors.`);
+      } catch (err: any) {
+        console.error(`[GiftCardUpload] Image processing/compression failed:`, err);
+        setError(`Error processing and compressing the ${side} image. Please try again with another image.`);
         setProgress(null);
       }
     };
+    
+    reader.onerror = (err) => {
+      console.error(`[GiftCardUpload] FileReader failed for ${side}:`, err);
+      setError(`Network/file read error: Failed to load ${side} image.`);
+      setProgress(null);
+    };
+
     reader.readAsDataURL(file);
   };
 
@@ -432,9 +456,21 @@ export default function BookingWizard({ initialServiceId, onSuccessClose }: Book
 
       <div className="p-6 sm:p-8 space-y-6">
         {error && (
-          <div className="bg-red-50 text-red-700 p-4 rounded-xl text-xs border border-red-200 flex items-center gap-2 sans">
-            <ShieldAlert className="h-4 w-4 shrink-0 text-red-500" />
-            <span>{error}</span>
+          <div className="bg-red-50 text-red-700 p-4 rounded-xl text-xs border border-red-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sans">
+            <div className="flex items-center gap-2">
+              <ShieldAlert className="h-4 w-4 shrink-0 text-red-500" />
+              <span>{error}</span>
+            </div>
+            {step === 4 && (
+              <button
+                type="button"
+                onClick={handleSubmit}
+                className="bg-red-600 hover:bg-red-700 text-white font-semibold font-mono px-3.5 py-1.5 rounded-lg text-[10px] uppercase tracking-wider flex items-center gap-1.5 shrink-0 cursor-pointer shadow-sm hover:shadow transition-all"
+              >
+                <RefreshCw className="h-3 w-3 animate-pulse" />
+                Retry Submission
+              </button>
+            )}
           </div>
         )}
 
@@ -1280,7 +1316,7 @@ export default function BookingWizard({ initialServiceId, onSuccessClose }: Book
                   </button>
                   <button
                     type="button"
-                    disabled={loading || (!giftCardFrontFile && !giftCardBackFile)}
+                    disabled={loading || (!giftCardFrontFile && !giftCardBackFile) || frontUploadProgress !== null || backUploadProgress !== null}
                     onClick={handleSubmit}
                     className="bg-organic-800 hover:bg-organic-900 disabled:bg-organic-400 disabled:cursor-not-allowed text-white font-bold tracking-widest text-xs uppercase px-10 py-3.5 rounded-full flex items-center gap-2 cursor-pointer shadow-md transition-all font-mono"
                   >
@@ -1317,8 +1353,8 @@ export default function BookingWizard({ initialServiceId, onSuccessClose }: Book
               <span className="text-[10px] font-mono tracking-widest text-organic-500 uppercase block">Submission Confirmed</span>
               <h3 className="font-serif text-3xl font-light text-organic-800">Your Intake is Submitted</h3>
               {successBooking.paymentMethod === "apple_gift_card" ? (
-                <div className="bg-organic-100 text-organic-850 p-4 rounded-xl border border-organic-200 text-xs font-medium max-w-md mx-auto leading-relaxed sans">
-                  “Your payment information has been received successfully and is currently under review. You will be notified once verification has been completed.”
+                <div className="bg-organic-100 text-organic-850 p-4 rounded-xl border border-organic-200 text-xs font-semibold max-w-md mx-auto leading-relaxed sans">
+                  "Your payment verification has been submitted successfully and is awaiting review."
                 </div>
               ) : (
                 <p className="text-xs text-organic-500 font-light max-w-md mx-auto sans">

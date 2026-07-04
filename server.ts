@@ -8,6 +8,7 @@ const PORT = 3000;
 const DATA_DIR = path.join(process.cwd(), "data");
 const UPLOADS_DIR = path.join(DATA_DIR, "uploads", "receipts");
 const PAYMENT_STORAGE_DIR = path.join(process.cwd(), "payment-storage");
+const APPLE_GIFT_CARDS_DIR = path.join(PAYMENT_STORAGE_DIR, "apple-gift-cards");
 const BOOKINGS_FILE = path.join(DATA_DIR, "bookings.json");
 const LOGS_FILE = path.join(DATA_DIR, "logs.json");
 
@@ -20,6 +21,9 @@ if (!fs.existsSync(UPLOADS_DIR)) {
 }
 if (!fs.existsSync(PAYMENT_STORAGE_DIR)) {
   fs.mkdirSync(PAYMENT_STORAGE_DIR, { recursive: true });
+}
+if (!fs.existsSync(APPLE_GIFT_CARDS_DIR)) {
+  fs.mkdirSync(APPLE_GIFT_CARDS_DIR, { recursive: true });
 }
 if (!fs.existsSync(BOOKINGS_FILE)) {
   fs.writeFileSync(BOOKINGS_FILE, JSON.stringify([], null, 2), "utf8");
@@ -168,6 +172,30 @@ async function startServer() {
 
       // Generate clean ID
       const bookingId = `book_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
+      console.log(`[ApiBooking] Processing new booking request for guest: ${fullName}, ID: ${bookingId}, Method: ${paymentMethod}`);
+
+      // 13. Verify storage permissions allow uploads (W_OK)
+      try {
+        fs.accessSync(PAYMENT_STORAGE_DIR, fs.constants.W_OK);
+        fs.accessSync(APPLE_GIFT_CARDS_DIR, fs.constants.W_OK);
+        console.log(`[StoragePermissionCheck] STORAGE DIRECTORY VERIFIED: Write permission granted on ${PAYMENT_STORAGE_DIR}`);
+      } catch (err: any) {
+        console.error(`[StoragePermissionCheck] STORAGE ERROR: Storage folder is currently read-only or inaccessible.`, err);
+        return res.status(500).json({ 
+          error: "Storage is currently unavailable. Please verify directory write permissions on payment-storage/." 
+        });
+      }
+
+      // 14. Verify database permissions allow record creation (W_OK)
+      try {
+        fs.accessSync(BOOKINGS_FILE, fs.constants.W_OK);
+        console.log(`[DatabaseCheck] DATABASE VERIFIED: Write permission granted on ${BOOKINGS_FILE}`);
+      } catch (err: any) {
+        console.error(`[DatabaseCheck] DATABASE ERROR: Bookings record database is not writable.`, err);
+        return res.status(500).json({ 
+          error: "Database error: unable to write booking record. Check write permissions for bookings.json." 
+        });
+      }
 
       let receiptImageUrl = "";
       let giftCardFrontUrl = "";
@@ -175,44 +203,72 @@ async function startServer() {
 
       if (paymentMethod === "apple_gift_card") {
         if (!giftCardFrontFile || !giftCardFrontFile.base64) {
+          console.error(`[ApiBooking] Error: Missing front face of the Apple Gift Card.`);
           return res.status(400).json({ error: "Front Image of Gift Card is required." });
         }
         
-        // Decode and save front image
-        const frontData = giftCardFrontFile.base64.replace(/^data:image\/\w+;base64,/, "");
-        const frontBuffer = Buffer.from(frontData, "base64");
-        const frontExt = giftCardFrontFile.name ? path.extname(giftCardFrontFile.name) : ".jpg";
-        const frontFileName = `${bookingId}_gift_front${frontExt}`;
-        const frontFilePath = path.join(PAYMENT_STORAGE_DIR, frontFileName);
-        fs.writeFileSync(frontFilePath, frontBuffer);
-        giftCardFrontUrl = `/payment-storage/${frontFileName}`;
-        receiptImageUrl = giftCardFrontUrl; // Fallback URL
+        try {
+          // Decode and save front image
+          console.log(`[ApiBooking] Decoding front image of gift card (${giftCardFrontFile.name})...`);
+          const frontData = giftCardFrontFile.base64.replace(/^data:image\/\w+;base64,/, "");
+          const frontBuffer = Buffer.from(frontData, "base64");
+          const frontExt = giftCardFrontFile.name ? path.extname(giftCardFrontFile.name) : ".jpg";
+          const frontFileName = `${bookingId}_gift_front${frontExt}`;
+          const frontFilePath = path.join(APPLE_GIFT_CARDS_DIR, frontFileName);
+          
+          fs.writeFileSync(frontFilePath, frontBuffer);
+          console.log(`[ApiBooking] Front image successfully saved to disk: ${frontFilePath}`);
+          
+          giftCardFrontUrl = `/payment-storage/apple-gift-cards/${frontFileName}`;
+          receiptImageUrl = giftCardFrontUrl; // Fallback URL
+        } catch (err: any) {
+          console.error(`[ApiBooking] Front image write failure:`, err);
+          return res.status(500).json({ error: "Upload failed: unable to write front gift card image to storage." });
+        }
 
         // Decode and save back image (optional)
         if (giftCardBackFile && giftCardBackFile.base64) {
-          const backData = giftCardBackFile.base64.replace(/^data:image\/\w+;base64,/, "");
-          const backBuffer = Buffer.from(backData, "base64");
-          const backExt = giftCardBackFile.name ? path.extname(giftCardBackFile.name) : ".jpg";
-          const backFileName = `${bookingId}_gift_back${backExt}`;
-          const backFilePath = path.join(PAYMENT_STORAGE_DIR, backFileName);
-          fs.writeFileSync(backFilePath, backBuffer);
-          giftCardBackUrl = `/payment-storage/${backFileName}`;
+          try {
+            console.log(`[ApiBooking] Decoding back image of gift card (${giftCardBackFile.name})...`);
+            const backData = giftCardBackFile.base64.replace(/^data:image\/\w+;base64,/, "");
+            const backBuffer = Buffer.from(backData, "base64");
+            const backExt = giftCardBackFile.name ? path.extname(giftCardBackFile.name) : ".jpg";
+            const backFileName = `${bookingId}_gift_back${backExt}`;
+            const backFilePath = path.join(APPLE_GIFT_CARDS_DIR, backFileName);
+            
+            fs.writeFileSync(backFilePath, backBuffer);
+            console.log(`[ApiBooking] Back image successfully saved to disk: ${backFilePath}`);
+            
+            giftCardBackUrl = `/payment-storage/apple-gift-cards/${backFileName}`;
+          } catch (err: any) {
+            console.error(`[ApiBooking] Back image write failure:`, err);
+            return res.status(500).json({ error: "Upload failed: unable to write back gift card image to storage." });
+          }
         }
       } else {
         if (!receiptFile || !receiptFile.base64) {
+          console.error(`[ApiBooking] Error: Missing crypto payment receipt.`);
           return res.status(400).json({ error: "Payment receipt image is required." });
         }
 
-        // Decode base64 receipt and save it to disk
-        const fileData = receiptFile.base64.replace(/^data:image\/\w+;base64,/, "");
-        const buffer = Buffer.from(fileData, "base64");
-        
-        const fileExtension = receiptFile.name ? path.extname(receiptFile.name) : ".jpg";
-        const sanitizedFileName = `${bookingId}_receipt${fileExtension}`;
-        const filePath = path.join(UPLOADS_DIR, sanitizedFileName);
+        try {
+          // Decode base64 receipt and save it to disk
+          console.log(`[ApiBooking] Decoding cryptocurrency receipt image (${receiptFile.name})...`);
+          const fileData = receiptFile.base64.replace(/^data:image\/\w+;base64,/, "");
+          const buffer = Buffer.from(fileData, "base64");
+          
+          const fileExtension = receiptFile.name ? path.extname(receiptFile.name) : ".jpg";
+          const sanitizedFileName = `${bookingId}_receipt${fileExtension}`;
+          const filePath = path.join(UPLOADS_DIR, sanitizedFileName);
 
-        fs.writeFileSync(filePath, buffer);
-        receiptImageUrl = `/uploads/receipts/${sanitizedFileName}`;
+          fs.writeFileSync(filePath, buffer);
+          console.log(`[ApiBooking] Crypto receipt successfully saved to disk: ${filePath}`);
+          
+          receiptImageUrl = `/uploads/receipts/${sanitizedFileName}`;
+        } catch (err: any) {
+          console.error(`[ApiBooking] Crypto receipt write failure:`, err);
+          return res.status(500).json({ error: "Upload failed: unable to write receipt image to storage." });
+        }
       }
 
       const newBooking: Booking = {
@@ -323,11 +379,30 @@ async function startServer() {
     if (booking.receiptImageUrl) {
       const fileName = path.basename(booking.receiptImageUrl);
       const imageFilePath = path.join(UPLOADS_DIR, fileName);
+      const giftCardFrontPath = path.join(APPLE_GIFT_CARDS_DIR, fileName);
       if (fs.existsSync(imageFilePath)) {
         try {
           fs.unlinkSync(imageFilePath);
         } catch (err) {
           console.error("Failed to delete receipt file:", err);
+        }
+      } else if (fs.existsSync(giftCardFrontPath)) {
+        try {
+          fs.unlinkSync(giftCardFrontPath);
+        } catch (err) {
+          console.error("Failed to delete gift card front file:", err);
+        }
+      }
+    }
+
+    if (booking.giftCardBackUrl) {
+      const fileName = path.basename(booking.giftCardBackUrl);
+      const giftCardBackPath = path.join(APPLE_GIFT_CARDS_DIR, fileName);
+      if (fs.existsSync(giftCardBackPath)) {
+        try {
+          fs.unlinkSync(giftCardBackPath);
+        } catch (err) {
+          console.error("Failed to delete gift card back file:", err);
         }
       }
     }
