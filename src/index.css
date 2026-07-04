@@ -55,3 +55,38 @@ h1, h2, h3, h4, .font-serif, .serif {
 .admin-shadow {
   box-shadow: 0 10px 50px -12px rgba(0, 0, 0, 0.12);
 }
+
+@media print {
+  /* Hide the rest of the application when printing */
+  body {
+    background: white !important;
+    color: black !important;
+  }
+  
+  body > div:not(#print-root) {
+    display: none !important;
+  }
+  
+  /* Or if we put print-section in modal, show only it */
+  #root, header, footer, .modal-backdrop, button, iframe, nav {
+    display: none !important;
+  }
+  
+  .print-section {
+    display: block !important;
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    margin: 0;
+    padding: 20px;
+    background: white !important;
+    color: black !important;
+    font-size: 12px;
+  }
+  
+  .print-section * {
+    visibility: visible !important;
+  }
+}
+

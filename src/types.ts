@@ -1,10 +1,12 @@
+import { getUploadedImage } from "./data/images";
+
 export interface Service {
   id: string;
   name: string;
   description: string;
   duration: string; // e.g., "60 Minutes" or "90 Minutes"
   price: number;
-  imageUrl: string;
+  imageUrl?: string;
   benefits: string[];
 }
 
@@ -59,7 +61,7 @@ export const AVAILABLE_SERVICES: Service[] = [
     description: "A classic full-body treatment designed to improve blood circulation, ease muscle aches, and induce profound mental and physical relaxation using long, fluid strokes.",
     duration: "60 Minutes",
     price: 110,
-    imageUrl: "https://images.unsplash.com/photo-1544161515-4ab6ce6db874?auto=format&fit=crop&q=80&w=800",
+    imageUrl: getUploadedImage("swedish-massage"),
     benefits: ["Relieves general muscle tension", "Improves blood and lymph circulation", "Lowers stress hormone levels", "Enhances sleep quality"]
   },
   {
@@ -68,7 +70,7 @@ export const AVAILABLE_SERVICES: Service[] = [
     description: "Targets chronic muscle tension and adhesions using slow, deliberate strokes and deep finger pressure to release sub-surface muscle layers.",
     duration: "75 Minutes",
     price: 135,
-    imageUrl: "https://images.unsplash.com/photo-1600334089648-b0d9d3028eb2?auto=format&fit=crop&q=80&w=800",
+    imageUrl: getUploadedImage("deep-tissue-massage"),
     benefits: ["Alleviates chronic muscle pain", "Increases range of motion", "Reduces inflammation", "Rehabilitates sports injuries"]
   },
   {
@@ -77,7 +79,7 @@ export const AVAILABLE_SERVICES: Service[] = [
     description: "Combines classic massage techniques with the application of smooth, water-heated basalt stones to melt tight muscles and balance energy centers deep within.",
     duration: "90 Minutes",
     price: 160,
-    imageUrl: "https://images.unsplash.com/photo-1519699047748-de8e457a634e?auto=format&fit=crop&q=80&w=800",
+    imageUrl: getUploadedImage("hot-stone-massage"),
     benefits: ["Deeply penetrates muscle tissue", "Reduces muscle spasms", "Relieves anxiety and stress", "Promotes systemic detoxification"]
   },
   {
@@ -86,7 +88,7 @@ export const AVAILABLE_SERVICES: Service[] = [
     description: "A sensory journey blending customized essential oil extracts with light-to-medium massage pressure to nurture the nervous system and restore physiological harmony.",
     duration: "60 Minutes",
     price: 125,
-    imageUrl: "https://images.unsplash.com/photo-1515377905703-c4788e51af15?auto=format&fit=crop&q=80&w=800",
+    imageUrl: getUploadedImage("aromatherapy-massage"),
     benefits: ["Restores psychological balance", "Boosts immune system functionality", "Aids in respiratory relief", "Deeply hydrates the skin"]
   },
   {
@@ -95,7 +97,7 @@ export const AVAILABLE_SERVICES: Service[] = [
     description: "Focused session utilizing stretching, compression, and friction techniques to assist athletes in performance prep or high-speed post-workout recovery.",
     duration: "60 Minutes",
     price: 130,
-    imageUrl: "https://images.unsplash.com/photo-1519823551278-64ac92734fb1?auto=format&fit=crop&q=80&w=800",
+    imageUrl: getUploadedImage("sports-massage"),
     benefits: ["Improves flexibility & mobility", "Reduces muscle recovery time", "Prevents DOMS (muscle soreness)", "Increases joint power"]
   },
   {
@@ -104,7 +106,7 @@ export const AVAILABLE_SERVICES: Service[] = [
     description: "A nurturing therapy customized safely for expectant mothers, focusing on relieving back discomfort, leg swelling, and anxiety in a supportive position.",
     duration: "60 Minutes",
     price: 120,
-    imageUrl: "https://images.unsplash.com/photo-1519699047748-de8e457a634e?auto=format&fit=crop&q=80&w=800",
+    imageUrl: getUploadedImage("prenatal-massage"),
     benefits: ["Relieves pregnancy joint pain", "Reduces swelling in limbs", "Improves maternal sleep", "Safe, comfortable support setups"]
   },
   {
@@ -113,7 +115,7 @@ export const AVAILABLE_SERVICES: Service[] = [
     description: "Share the deep restoration together in our premium dual-table suite. Each client receives a fully tailored treatment simultaneously.",
     duration: "60 Minutes",
     price: 220,
-    imageUrl: "https://images.unsplash.com/photo-1544161515-4ab6ce6db874?auto=format&fit=crop&q=80&w=800",
+    imageUrl: getUploadedImage("couples-massage"),
     benefits: ["Shared relaxation journey", "Tailored individual treatments", "Premium private suite experience", "Promotes emotional bonding"]
   },
   {
@@ -122,7 +124,7 @@ export const AVAILABLE_SERVICES: Service[] = [
     description: "An incredibly gentle full-body massage designed purely to slow down the racing mind and cradle the body in continuous, soothing somatic comfort.",
     duration: "60 Minutes",
     price: 105,
-    imageUrl: "https://images.unsplash.com/photo-1600334089648-b0d9d3028eb2?auto=format&fit=crop&q=80&w=800",
+    imageUrl: getUploadedImage("relaxation-massage"),
     benefits: ["Soothes overactive mind", "Gentle, non-invasive strokes", "Calms the nervous system", "Relieves everyday exhaustion"]
   },
   {
@@ -131,7 +133,7 @@ export const AVAILABLE_SERVICES: Service[] = [
     description: "A hybrid approach combining customized clinical muscle assessment, stretching, trigger point, and deep work to solve localized pain and structural issues.",
     duration: "75 Minutes",
     price: 140,
-    imageUrl: "https://images.unsplash.com/photo-1519823551278-64ac92734fb1?auto=format&fit=crop&q=80&w=800",
+    imageUrl: getUploadedImage("therapeutic-massage"),
     benefits: ["Addresses specific pain points", "Improves muscle imbalances", "Corrects postural tension", "Restores biomechanical flow"]
   },
   {
@@ -140,7 +142,7 @@ export const AVAILABLE_SERVICES: Service[] = [
     description: "A comprehensive, head-to-toe somatic journey addressing the back, shoulders, limbs, hands, feet, and scalp for a totally integrated sense of physical completion.",
     duration: "90 Minutes",
     price: 150,
-    imageUrl: "https://images.unsplash.com/photo-1544161515-4ab6ce6db874?auto=format&fit=crop&q=80&w=800",
+    imageUrl: getUploadedImage("full-body-massage"),
     benefits: ["Complete, seamless body coverage", "Balances the entire body state", "Includes head and foot reflexology", "Unlocks maximum physical reset"]
   },
   {
@@ -149,7 +151,7 @@ export const AVAILABLE_SERVICES: Service[] = [
     description: "A laser-focused therapy session designed to melt away high-frequency tension and desk-related rigidity in the critical spine and upper shoulder girdle.",
     duration: "45 Minutes",
     price: 85,
-    imageUrl: "https://images.unsplash.com/photo-1519823551278-64ac92734fb1?auto=format&fit=crop&q=80&w=800",
+    imageUrl: getUploadedImage("back-neck-shoulder"),
     benefits: ["Targets computer fatigue instantly", "Relieves cervical compression", "Increases neck range of motion", "Fast-acting tension release"]
   },
   {
@@ -158,7 +160,7 @@ export const AVAILABLE_SERVICES: Service[] = [
     description: "An ancient therapeutic practice applying specific micro-pressure map guidelines to the reflex zones of the feet, hands, and ears to restore energetic balance.",
     duration: "45 Minutes",
     price: 90,
-    imageUrl: "https://images.unsplash.com/photo-1519699047748-de8e457a634e?auto=format&fit=crop&q=80&w=800",
+    imageUrl: getUploadedImage("reflexology-massage"),
     benefits: ["Stimulates organ pathways", "Alleviates foot fatigue & soreness", "Balances overall energy fields", "Induces high-level calming response"]
   },
   {
@@ -167,7 +169,7 @@ export const AVAILABLE_SERVICES: Service[] = [
     description: "A highly specialized, feather-light rhythmic therapy aiming to accelerate the movement of lymphatic fluid, assisting in swelling reduction and total detoxification.",
     duration: "75 Minutes",
     price: 145,
-    imageUrl: "https://images.unsplash.com/photo-1515377905703-c4788e51af15?auto=format&fit=crop&q=80&w=800",
+    imageUrl: getUploadedImage("lymphatic-drainage"),
     benefits: ["Reduces edema and fluid retention", "Aids in post-surgical healing", "Boosts cellular immune systems", "Provides deep internal detox"]
   },
   {
@@ -176,7 +178,7 @@ export const AVAILABLE_SERVICES: Service[] = [
     description: "Specifically identifies and deactivates hyper-irritable spots within taut bands of muscle fibers, releasing referred pain pathways and restoring freedom.",
     duration: "60 Minutes",
     price: 130,
-    imageUrl: "https://images.unsplash.com/photo-1600334089648-b0d9d3028eb2?auto=format&fit=crop&q=80&w=800",
+    imageUrl: getUploadedImage("trigger-point-therapy"),
     benefits: ["Deactivates painful muscle knots", "Stops chronic referred headaches", "Restores normal muscle length", "Releases deep structural blocks"]
   },
   {
@@ -185,7 +187,7 @@ export const AVAILABLE_SERVICES: Service[] = [
     description: "Combines warm thermal back therapies, relaxing organic essential oils, and moderate long strokes to quickly clear chronic cortisol overload.",
     duration: "60 Minutes",
     price: 115,
-    imageUrl: "https://images.unsplash.com/photo-1544161515-4ab6ce6db874?auto=format&fit=crop&q=80&w=800",
+    imageUrl: getUploadedImage("stress-relief-massage"),
     benefits: ["Directly combats nervous exhaustion", "Lowers elevated blood pressure", "Relaxes modern tech-neck posture", "Refreshes mental clarity"]
   },
   {
@@ -194,7 +196,7 @@ export const AVAILABLE_SERVICES: Service[] = [
     description: "An intensive therapeutic post-exertion treatment designed to clear lactic acid build-up, soothe aching tendons, and facilitate deep tissue healing.",
     duration: "75 Minutes",
     price: 135,
-    imageUrl: "https://images.unsplash.com/photo-1519823551278-64ac92734fb1?auto=format&fit=crop&q=80&w=800",
+    imageUrl: getUploadedImage("recovery-massage"),
     benefits: ["Speeds up myofascial recovery", "Flushes deep metabolic waste", "Reduces structural muscle soreness", "Restores vital joint elasticity"]
   },
   {
@@ -203,7 +205,7 @@ export const AVAILABLE_SERVICES: Service[] = [
     description: "A complete maintenance therapy designed to keep your body balanced, fully oxygenated, and systematically flexible over long busy periods.",
     duration: "60 Minutes",
     price: 110,
-    imageUrl: "https://images.unsplash.com/photo-1600334089648-b0d9d3028eb2?auto=format&fit=crop&q=80&w=800",
+    imageUrl: getUploadedImage("wellness-massage"),
     benefits: ["Maintains general muscle tone", "Prevents recurring stress accumulation", "Supports dynamic posture alignment", "Encourages vibrant energy levels"]
   },
   {
@@ -212,7 +214,7 @@ export const AVAILABLE_SERVICES: Service[] = [
     description: "The ultimate corporate stress antidote. Includes an intensive back & neck recovery session, scalp therapy, and face acupressure to clear mental fatigue.",
     duration: "120 Minutes",
     price: 210,
-    imageUrl: "https://images.unsplash.com/photo-1519699047748-de8e457a634e?auto=format&fit=crop&q=80&w=800",
+    imageUrl: getUploadedImage("executive-massage-package"),
     benefits: ["Fights systemic executive fatigue", "Relieves digital screen headache", "Combines multiple high-end methods", "Complete deep-sleep restorative reset"]
   }
 ];
@@ -220,12 +222,30 @@ export const AVAILABLE_SERVICES: Service[] = [
 // 10 Luxurious Special Treatments
 export const SPECIAL_TREATMENTS: Service[] = [
   {
+    id: "nuru-massage",
+    name: "Nuru Massage Experience",
+    description: "A luxury body-to-body relaxation experience designed to promote deep relaxation, stress relief, and full-body wellness. This premium treatment provides a unique spa experience in a private, professional, and comfortable environment.",
+    duration: "90 Minutes",
+    price: 500,
+    imageUrl: getUploadedImage("nuru-massage"),
+    benefits: [
+      "90 Minute Session",
+      "Private Luxury Treatment Room",
+      "Premium Wellness Experience",
+      "Relaxation Therapy",
+      "Stress Relief Session",
+      "Professional Therapist",
+      "Complimentary Refreshments",
+      "Post-Treatment Consultation"
+    ]
+  },
+  {
     id: "vip-wellness",
     name: "VIP Wellness Experience",
     description: "Our signature multi-stage private sanctuary escape. Begins with organic body dry brushing, followed by a hot volcanic basalt stone massage, active herbal foot wraps, and completed with an ambient botanical scalp elixir massage.",
     duration: "150 Minutes",
     price: 320,
-    imageUrl: "https://images.unsplash.com/photo-1544161515-4ab6ce6db874?auto=format&fit=crop&q=80&w=1000",
+    imageUrl: getUploadedImage("vip-wellness"),
     benefits: ["Complete lymphatic dry brush detox", "Heated basalt and scalp conditioning", "Herbal thermal foot wrap ritual", "Complimentary wellness elixir service", "Extended personal recovery time in private room"]
   },
   {
@@ -234,7 +254,7 @@ export const SPECIAL_TREATMENTS: Service[] = [
     description: "An premium immersion experience blending advanced thermal therapies with continuous warm herbal oil hydration to completely soothe and restructure your muscle tissues.",
     duration: "120 Minutes",
     price: 260,
-    imageUrl: "https://images.unsplash.com/photo-1515377905703-c4788e51af15?auto=format&fit=crop&q=80&w=1000",
+    imageUrl: getUploadedImage("luxury-spa"),
     benefits: ["Steamed linen compress massage", "Continuous hydration oil therapy", "Anti-aging facial acupressure", "Unmatched full-body somatic ease"]
   },
   {
@@ -243,7 +263,7 @@ export const SPECIAL_TREATMENTS: Service[] = [
     description: "A total physiological transformation. Combines intensive lymphatic drainage stimulation with deep myofascial back tissue release and restorative head-and-neck reflexology.",
     duration: "120 Minutes",
     price: 250,
-    imageUrl: "https://images.unsplash.com/photo-1600334089648-b0d9d3028eb2?auto=format&fit=crop&q=80&w=1000",
+    imageUrl: getUploadedImage("full-body-rejuvenation"),
     benefits: ["Reduces toxic water retention", "Restores youthful body elasticity", "Soothes underlying spinal fascia", "Re-oxygenates fatigued skin cells"]
   },
   {
@@ -252,7 +272,7 @@ export const SPECIAL_TREATMENTS: Service[] = [
     description: "A sanctuary ritual specifically crafted for high-stress levels. Features sensory-isolation aromatherapy, soothing warm jade stone application, and deep head-and-face acupressure.",
     duration: "90 Minutes",
     price: 195,
-    imageUrl: "https://images.unsplash.com/photo-1519699047748-de8e457a634e?auto=format&fit=crop&q=80&w=1000",
+    imageUrl: getUploadedImage("stress-detox"),
     benefits: ["Halts acute adrenaline overload", "Promotes profound alpha brainwave state", "Jade thermal mineral nourishment", "Calms systemic muscle twitching"]
   },
   {
@@ -261,7 +281,7 @@ export const SPECIAL_TREATMENTS: Service[] = [
     description: "A powerful combination of targeted deep tissue manipulations, dynamic sports stretching, and cryo-inspired topical cold-mineral wraps for high-level athletic recovery.",
     duration: "90 Minutes",
     price: 185,
-    imageUrl: "https://images.unsplash.com/photo-1519823551278-64ac92734fb1?auto=format&fit=crop&q=80&w=1000",
+    imageUrl: getUploadedImage("muscle-recovery"),
     benefits: ["Releases sub-surface muscle knots", "Aids joint restoration", "Reduces micro-fiber inflammation", "Excellent for post-marathon or training"]
   },
   {
@@ -270,7 +290,7 @@ export const SPECIAL_TREATMENTS: Service[] = [
     description: "A highly customized botanical journey. Uses rare, premium cold-pressed organic oils like Royal Sandalwood, French Lavender, and Moroccan Rose, paired with intuitive massage strokes.",
     duration: "75 Minutes",
     price: 165,
-    imageUrl: "https://images.unsplash.com/photo-1515377905703-c4788e51af15?auto=format&fit=crop&q=80&w=1000",
+    imageUrl: getUploadedImage("aromatherapy-wellness"),
     benefits: ["Restores neuro-hormonal balance", "Deeply hydrates skin with active botanical nutrients", "Sensory restoration and deep serenity", "Improves long-term breathing patterns"]
   },
   {
@@ -279,7 +299,7 @@ export const SPECIAL_TREATMENTS: Service[] = [
     description: "An ultra-luxurious, feather-soft somatic massage that feels like weightlessness. Slow rhythmic strokes harmonize with binaural background frequencies inside our soundproof sanctuary.",
     duration: "90 Minutes",
     price: 180,
-    imageUrl: "https://images.unsplash.com/photo-1600334089648-b0d9d3028eb2?auto=format&fit=crop&q=80&w=1000",
+    imageUrl: getUploadedImage("premium-relaxation"),
     benefits: ["Achutes near-immediate deep sleep", "Calms hyperactive nervous systems", "Enhanced with sound-therapy frequencies", "Gentlest skin hydration application"]
   },
   {
@@ -288,7 +308,7 @@ export const SPECIAL_TREATMENTS: Service[] = [
     description: "The peak of shared wellness. Indulge in our private master couples suite, complete with heated treatment tables, dynamic herbal compresses, and personalized aromatics.",
     duration: "120 Minutes",
     price: 380,
-    imageUrl: "https://images.unsplash.com/photo-1544161515-4ab6ce6db874?auto=format&fit=crop&q=80&w=1000",
+    imageUrl: getUploadedImage("couples-luxury"),
     benefits: ["Premium dual therapist attention", "Warm botanical foot cleansing ritual", "Exclusive aromatherapy choices", "Artisanal organic refreshments included"]
   },
   {
@@ -297,7 +317,7 @@ export const SPECIAL_TREATMENTS: Service[] = [
     description: "Designed for high-performing professionals. Focuses heavily on cranial-sacral pathways, computer posture alignment, forearm release, and tension-melting neck traction.",
     duration: "100 Minutes",
     price: 220,
-    imageUrl: "https://images.unsplash.com/photo-1519699047748-de8e457a634e?auto=format&fit=crop&q=80&w=1000",
+    imageUrl: getUploadedImage("executive-stress-relief"),
     benefits: ["Releases chronic jaw and facial tension", "Corrects upper back fatigue & digital strain", "Improves posture & neck flexibility", "Instantly clears cognitive overload"]
   },
   {
@@ -306,7 +326,7 @@ export const SPECIAL_TREATMENTS: Service[] = [
     description: "Elena's masterwork. A beautifully fluid, customized somatic fusion utilizing warm basalt stones, trigger point therapy, and traditional rhythmic Swedish strokes tailored entirely to what your body demands.",
     duration: "90 Minutes",
     price: 200,
-    imageUrl: "https://images.unsplash.com/photo-1600334089648-b0d9d3028eb2?auto=format&fit=crop&q=80&w=1000",
+    imageUrl: getUploadedImage("signature-therapy"),
     benefits: ["Fully adaptive treatment parameters", "Intuitively addresses hidden somatic blocks", "Synergizes multiple therapeutic lineages", "Long-lasting physical and emotional lightness"]
   }
 ];

@@ -121,11 +121,11 @@ export default function Footer({ setCurrentTab, onBookClick }: FooterProps) {
             <ul className="space-y-3 text-sm text-organic-300 sans">
               <li>
                 <a
-                  href="tel:+15550199"
+                  href="tel:+12017441637"
                   className="flex items-center gap-2 hover:text-white transition-colors"
                 >
                   <Phone className="h-4 w-4 text-organic-400" />
-                  <span>+1 (555) 019-9888</span>
+                  <span>+1 (201) 744 1637</span>
                 </a>
               </li>
               <li>

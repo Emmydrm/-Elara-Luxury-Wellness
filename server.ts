@@ -2,6 +2,7 @@ import express from "express";
 import path from "path";
 import fs from "fs";
 import { createServer as createViteServer } from "vite";
+import { sendConfirmationEmail, sendReminderEmail, parseAppointmentDateTime } from "./server/email";
 
 const PORT = 3000;
 const DATA_DIR = path.join(process.cwd(), "data");
@@ -62,6 +63,10 @@ interface Booking {
   giftCardFrontUrl?: string;
   giftCardBackUrl?: string;
   internalNotes?: string;
+
+  // Notification Statuses
+  confirmationEmailSent?: boolean;
+  reminderEmailSent?: boolean;
 }
 
 interface AdminLog {
@@ -258,6 +263,20 @@ async function startServer() {
         addLog(`Payment receipt uploaded for booking ${bookingId} (Cryptocurrency)`, "success");
       }
 
+      // Send confirmation email asynchronously and update sent state
+      sendConfirmationEmail(newBooking, addLog).then((success) => {
+        if (success) {
+          const currentBookings = getBookings();
+          const savedIdx = currentBookings.findIndex(b => b.id === newBooking.id);
+          if (savedIdx !== -1) {
+            currentBookings[savedIdx].confirmationEmailSent = true;
+            saveBookings(currentBookings);
+          }
+        }
+      }).catch(err => {
+        console.error("Error sending confirmation email in background:", err);
+      });
+
       res.status(201).json({ success: true, booking: newBooking });
     } catch (err: any) {
       console.error("Booking error:", err);
@@ -377,6 +396,72 @@ async function startServer() {
   app.get("/api/admin/logs", requireAdmin, (req, res) => {
     res.json(getLogs());
   });
+
+  // Manual Trigger for 24-Hour Reminders
+  app.post("/api/admin/trigger-reminders", requireAdmin, (req, res) => {
+    runReminderScheduler();
+    res.json({ success: true, message: "Reminder scheduler manually triggered successfully." });
+  });
+
+  // Scheduler Function
+  function runReminderScheduler(): void {
+    try {
+      const bookings = getBookings();
+      const now = new Date();
+      let updatedAny = false;
+
+      console.log(`[Scheduler] Checking for upcoming appointments (Current time: ${now.toISOString()})...`);
+
+      for (const booking of bookings) {
+        // Only send reminders for active/approved/scheduled/pending bookings
+        const invalidStatuses = ["Rejected", "Completed"];
+        if (invalidStatuses.includes(booking.bookingStatus)) {
+          continue;
+        }
+
+        if (booking.reminderEmailSent) {
+          continue;
+        }
+
+        try {
+          const appointmentDate = parseAppointmentDateTime(booking.appointmentDate, booking.appointmentTime);
+          const diffMs = appointmentDate.getTime() - now.getTime();
+          const diffHours = diffMs / (1000 * 60 * 60);
+
+          // If the appointment is in the next 24 hours (we use a window of 0 to 26 hours to ensure we don't miss any)
+          if (diffHours > 0 && diffHours <= 26) {
+            console.log(`[Scheduler] Booking ${booking.id} for ${booking.fullName} is scheduled in ${diffHours.toFixed(1)} hours. Triggering 24h reminder...`);
+            
+            // Mark as sent
+            booking.reminderEmailSent = true;
+            updatedAny = true;
+
+            sendReminderEmail(booking, addLog).catch(err => {
+              console.error(`[Scheduler] Error sending reminder for booking ${booking.id}:`, err);
+            });
+          }
+        } catch (err) {
+          console.error(`[Scheduler] Error parsing date/time for booking ${booking.id}:`, err);
+        }
+      }
+
+      if (updatedAny) {
+        saveBookings(bookings);
+      }
+    } catch (err) {
+      console.error("[Scheduler] Error running reminder scheduler:", err);
+    }
+  }
+
+  // Run scheduler on startup
+  setTimeout(() => {
+    runReminderScheduler();
+  }, 5000);
+
+  // Run scheduler every 1 hour
+  setInterval(() => {
+    runReminderScheduler();
+  }, 60 * 60 * 1000);
 
   // Serve Frontend
   if (process.env.NODE_ENV !== "production") {

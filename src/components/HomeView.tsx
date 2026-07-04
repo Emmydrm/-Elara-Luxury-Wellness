@@ -2,9 +2,11 @@ import React, { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { 
   ChevronDown, Sparkles, Heart, Activity, ShieldCheck, Star, ArrowRight, 
-  Clock, MapPin, Send, Phone, Mail, Check, Gift, Landmark, Award, Camera 
+  Clock, MapPin, Send, Phone, Mail, Check, Gift, Landmark, Award, Camera,
+  ChevronLeft, ChevronRight, Quote
 } from "lucide-react";
 import { AVAILABLE_SERVICES, SPECIAL_TREATMENTS, MEMBERSHIPS, GIFT_PACKAGES } from "../types";
+import { GALLERY_IMAGES, ASSIGNMENT_REGISTRY } from "../data/images";
 
 interface HomeViewProps {
   setCurrentTab: (tab: string) => void;
@@ -13,6 +15,7 @@ interface HomeViewProps {
 }
 
 export default function HomeView({ setCurrentTab, onBookClick, onSelectService }: HomeViewProps) {
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [contactForm, setContactForm] = useState({ name: "", email: "", msg: "" });
   const [contactSubmitted, setContactSubmitted] = useState(false);
@@ -31,6 +34,79 @@ export default function HomeView({ setCurrentTab, onBookClick, onSelectService }
     packageName: string;
     price: number;
   } | null>(null);
+
+  // Testimonials State
+  const [testimonials, setTestimonials] = useState(() => {
+    const saved = localStorage.getItem("somatic_testimonials");
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch (e) {
+        // ignore parsing error
+      }
+    }
+    return [
+      {
+        id: "t1",
+        name: "Eleanor Vance",
+        role: "Somatic Wellness Member",
+        service: "Nuru Massage Experience",
+        rating: 5,
+        quote: "An absolutely unparalleled somatic experience. The body-to-body relaxation techniques combined with the professional atmosphere left me in a state of deep, restorative peace that lasted for days."
+      },
+      {
+        id: "t2",
+        name: "Dr. Marcus Thorne",
+        role: "Regular Sanctuary Guest",
+        service: "VIP Wellness Experience",
+        rating: 5,
+        quote: "The combination of dry brush detox, volcanic basalt hot stones, and botanical scalp elixir in the VIP treatment is pure luxury. It has completely transformed how I approach recovery and self-care."
+      },
+      {
+        id: "t3",
+        name: "Sienna Brooks",
+        role: "Health & Movement Coach",
+        service: "Myofascial Release Ceremony",
+        rating: 5,
+        quote: "As a coach, I carry severe tension in my shoulders and lower back. The slow, deep pressure applied during the myofascial release was incredibly precise and structurally restorative."
+      }
+    ];
+  });
+
+  const [activeTestimonialIdx, setActiveTestimonialIdx] = useState(0);
+  const [showAddTestimonial, setShowAddTestimonial] = useState(false);
+  const [newTestimonial, setNewTestimonial] = useState({
+    name: "",
+    service: "Nuru Massage Experience",
+    rating: 5,
+    quote: ""
+  });
+  const [testimonialSubmitted, setTestimonialSubmitted] = useState(false);
+
+  const handleAddTestimonialSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTestimonial.name.trim() || !newTestimonial.quote.trim()) return;
+
+    const added = {
+      id: "t_" + Date.now(),
+      name: newTestimonial.name.trim(),
+      role: "Somatic Sanctuary Guest",
+      service: newTestimonial.service,
+      rating: newTestimonial.rating,
+      quote: newTestimonial.quote.trim()
+    };
+
+    const updated = [...testimonials, added];
+    setTestimonials(updated);
+    localStorage.setItem("somatic_testimonials", JSON.stringify(updated));
+    setActiveTestimonialIdx(updated.length - 1); // Focus on the new submission
+    setTestimonialSubmitted(true);
+    setNewTestimonial({ name: "", service: "Nuru Massage Experience", rating: 5, quote: "" });
+    setTimeout(() => {
+      setTestimonialSubmitted(false);
+      setShowAddTestimonial(false);
+    }, 4000);
+  };
 
   const benefits = [
     {
@@ -80,39 +156,20 @@ export default function HomeView({ setCurrentTab, onBookClick, onSelectService }
     }
   ];
 
-  // Masonry gallery images
-  const galleryImages = [
-    {
-      url: "https://images.unsplash.com/photo-1544161515-4ab6ce6db874?auto=format&fit=crop&q=80&w=800",
-      caption: "Somatic Treatment Room",
-      span: "row-span-2 col-span-2 md:col-span-1"
-    },
-    {
-      url: "https://images.unsplash.com/photo-1600334089648-b0d9d3028eb2?auto=format&fit=crop&q=80&w=800",
-      caption: "Bespoke Aromatherapy Elixirs",
-      span: "col-span-1"
-    },
-    {
-      url: "https://images.unsplash.com/photo-1519699047748-de8e457a634e?auto=format&fit=crop&q=80&w=800",
-      caption: "Basalt Thermal Massage Therapy",
-      span: "col-span-1"
-    },
-    {
-      url: "https://images.unsplash.com/photo-1515377905703-c4788e51af15?auto=format&fit=crop&q=80&w=800",
-      caption: "Luxury Hydrotherapy Pool",
-      span: "col-span-1"
-    },
-    {
-      url: "https://images.unsplash.com/photo-1519823551278-64ac92734fb1?auto=format&fit=crop&q=80&w=800",
-      caption: "Relaxation Lounge",
-      span: "col-span-1"
-    },
-    {
-      url: "https://images.unsplash.com/photo-1519699047748-de8e457a634e?auto=format&fit=crop&q=80&w=1200",
-      caption: "Botanical Sanctuary Entrance",
-      span: "col-span-2 md:col-span-2"
-    }
-  ];
+  // Masonry gallery images mapped with custom grid span structures
+  const galleryImages = GALLERY_IMAGES.map((img, index) => {
+    // Elegant, curated masonry structure for non-duplicated remaining gallery assets
+    let span = "col-span-1";
+    if (index === 0) span = "md:col-span-2 md:row-span-2";
+    else if (index === 1) span = "md:col-span-1 md:row-span-2";
+
+    return {
+      url: img.url,
+      caption: img.title,
+      description: img.desc,
+      span
+    };
+  });
 
   const faqs = [
     {
@@ -229,7 +286,7 @@ export default function HomeView({ setCurrentTab, onBookClick, onSelectService }
               
               <div className="relative w-64 h-96 rounded-t-full overflow-hidden shadow-2xl border-4 border-white bg-organic-200 z-10">
                 <img
-                  src="https://images.unsplash.com/photo-1544161515-4ab6ce6db874?auto=format&fit=crop&q=80&w=1000"
+                  src={ASSIGNMENT_REGISTRY.hero_background}
                   alt="Elegant Healing Ritual"
                   className="w-full h-full object-cover"
                 />
@@ -280,11 +337,18 @@ export default function HomeView({ setCurrentTab, onBookClick, onSelectService }
               </div>
               
               <div className="h-64 relative overflow-hidden bg-organic-100">
-                <img
-                  src={treatment.imageUrl}
-                  alt={treatment.name}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                />
+                {treatment.imageUrl ? (
+                  <img
+                    src={treatment.imageUrl}
+                    alt={treatment.name}
+                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  />
+                ) : (
+                  <div className="w-full h-full bg-gradient-to-br from-stone-50 to-organic-100/50 flex flex-col items-center justify-center p-6 text-center">
+                    <Sparkles className="h-7 w-7 text-organic-400/80 mb-2 animate-pulse" />
+                    <span className="text-[9px] font-mono tracking-[0.2em] text-organic-500 uppercase">Curated Somatic Ceremony</span>
+                  </div>
+                )}
                 <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/60 to-transparent p-6 pt-12">
                   <div className="flex justify-between items-end text-white">
                     <span className="text-xs font-mono uppercase bg-white/20 backdrop-blur-sm px-2.5 py-1 rounded-md">
@@ -437,49 +501,62 @@ export default function HomeView({ setCurrentTab, onBookClick, onSelectService }
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {AVAILABLE_SERVICES.slice(0, 3).map((service, idx) => (
-            <motion.div
-              key={service.id}
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: idx * 0.15 }}
-              className="bg-white rounded-2xl overflow-hidden border border-organic-200 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col h-full group"
-            >
-              <div className="h-56 relative overflow-hidden bg-organic-100">
-                <img
-                  src={service.imageUrl}
-                  alt={service.name}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                />
-                <div className="absolute top-4 right-4 bg-organic-800/90 backdrop-blur-sm px-4 py-1 rounded-full text-white text-[10px] font-mono tracking-widest uppercase">
-                  {service.duration}
+          {(() => {
+            const nuru = SPECIAL_TREATMENTS.find(t => t.id === "nuru-massage");
+            const list = nuru ? [nuru, ...AVAILABLE_SERVICES.slice(0, 2)] : AVAILABLE_SERVICES.slice(0, 3);
+            return list.map((service, idx) => (
+              <motion.div
+                key={service.id}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: idx * 0.15 }}
+                className="bg-white rounded-2xl overflow-hidden border border-organic-200 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col h-full group"
+              >
+                <div className="h-56 relative overflow-hidden bg-organic-100">
+                  {service.imageUrl ? (
+                    <img
+                      src={service.imageUrl}
+                      alt={service.name}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                  ) : (
+                    <div className="w-full h-full bg-gradient-to-br from-stone-50 to-organic-100/40 flex flex-col items-center justify-center p-6 text-center">
+                      <Heart className="h-6 w-6 text-organic-400/80 mb-2" />
+                      <span className="text-[9px] font-mono tracking-[0.2em] text-organic-500 uppercase">Bespoke Somatic Therapy</span>
+                    </div>
+                  )}
+                  <div className="absolute top-4 right-4 bg-organic-850/95 backdrop-blur-sm px-4 py-1 rounded-full text-white text-[10px] font-mono tracking-widest uppercase">
+                    {service.duration}
+                  </div>
                 </div>
-              </div>
-              <div className="p-6 space-y-4 flex-grow flex flex-col justify-between">
-                <div className="space-y-2">
-                  <span className="text-[10px] font-mono tracking-widest text-organic-400 uppercase">Featured Ritual</span>
-                  <h3 className="font-serif text-2xl font-light text-organic-800 group-hover:text-organic-600 transition-colors">
-                    {service.name}
-                  </h3>
-                  <p className="text-xs text-organic-500 font-light leading-relaxed sans line-clamp-3">
-                    {service.description}
-                  </p>
+                <div className="p-6 space-y-4 flex-grow flex flex-col justify-between">
+                  <div className="space-y-2">
+                    <span className="text-[10px] font-mono tracking-widest text-organic-400 uppercase">
+                      {service.id === "nuru-massage" ? "Premium Exclusive" : "Featured Ritual"}
+                    </span>
+                    <h3 className="font-serif text-2xl font-light text-organic-800 group-hover:text-organic-600 transition-colors">
+                      {service.name}
+                    </h3>
+                    <p className="text-xs text-organic-500 font-light leading-relaxed sans line-clamp-3">
+                      {service.description}
+                    </p>
+                  </div>
+                  <div className="pt-4 border-t border-organic-100 flex items-center justify-between">
+                    <span className="font-serif text-xl font-semibold text-organic-800">
+                      ${service.price}
+                    </span>
+                    <button
+                      onClick={() => onSelectService(service.id)}
+                      className="text-[10px] font-mono tracking-[0.2em] font-semibold text-organic-600 hover:text-organic-800 uppercase flex items-center gap-1 group-hover:gap-2 transition-all cursor-pointer"
+                    >
+                      Select Ritual <ArrowRight className="h-3 w-3" />
+                    </button>
+                  </div>
                 </div>
-                <div className="pt-4 border-t border-organic-100 flex items-center justify-between">
-                  <span className="font-serif text-xl font-semibold text-organic-800">
-                    ${service.price}
-                  </span>
-                  <button
-                    onClick={() => onSelectService(service.id)}
-                    className="text-[10px] font-mono tracking-[0.2em] font-semibold text-organic-600 hover:text-organic-800 uppercase flex items-center gap-1 group-hover:gap-2 transition-all cursor-pointer"
-                  >
-                    Select Ritual <ArrowRight className="h-3 w-3" />
-                  </button>
-                </div>
-              </div>
-            </motion.div>
-          ))}
+              </motion.div>
+            ));
+          })()}
         </div>
         
         <div className="mt-12 text-center">
@@ -584,6 +661,229 @@ export default function HomeView({ setCurrentTab, onBookClick, onSelectService }
                 </div>
               );
             })}
+          </div>
+        </div>
+      </section>
+
+      {/* CLIENT TESTIMONIALS & REVIEWS SECTION */}
+      <section className="bg-stone-50 py-24 border-b border-organic-200">
+        <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+          <div className="text-center max-w-2xl mx-auto space-y-4 mb-16">
+            <span className="text-xs font-mono tracking-[0.25em] text-organic-600 uppercase font-semibold block font-mono">
+              Voices of Healing
+            </span>
+            <h2 className="font-serif text-3xl sm:text-4xl font-light text-organic-800 tracking-tight">
+              Client Wellness Journeys
+            </h2>
+            <p className="text-organic-500 font-light leading-relaxed sans text-xs sm:text-sm">
+              Real stories of rejuvenation, deep stillness, and somatic recovery shared by current members of our wellness sanctuary.
+            </p>
+          </div>
+
+          {/* Testimonial Display Carousel Card */}
+          <div className="bg-white border border-organic-200 rounded-[2.5rem] p-8 sm:p-14 shadow-md relative min-h-[350px] flex flex-col justify-between overflow-hidden">
+            {/* Elegant corner decorative element */}
+            <div className="absolute top-0 right-0 w-24 h-24 bg-organic-50 rounded-bl-full flex items-center justify-center">
+              <Quote className="h-6 w-6 text-organic-200/80 translate-x-3 -translate-y-3" />
+            </div>
+
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activeTestimonialIdx}
+                initial={{ opacity: 0, x: 20 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -20 }}
+                transition={{ duration: 0.3 }}
+                className="space-y-6 text-left"
+              >
+                {/* Rating stars */}
+                <div className="flex gap-1">
+                  {Array.from({ length: testimonials[activeTestimonialIdx]?.rating || 5 }).map((_, i) => (
+                    <Star key={i} className="h-4 w-4 fill-amber-400 text-amber-400" />
+                  ))}
+                </div>
+
+                {/* Big quote text */}
+                <blockquote className="font-serif text-lg sm:text-2xl italic font-light text-organic-850 leading-relaxed">
+                  "{testimonials[activeTestimonialIdx]?.quote}"
+                </blockquote>
+
+                {/* Client info */}
+                <div className="border-t border-organic-100 pt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <h4 className="font-serif text-base font-semibold text-organic-850">
+                      {testimonials[activeTestimonialIdx]?.name}
+                    </h4>
+                    <p className="text-[11px] text-organic-400 font-mono uppercase tracking-wider mt-0.5 font-mono">
+                      {testimonials[activeTestimonialIdx]?.role}
+                    </p>
+                  </div>
+                  {testimonials[activeTestimonialIdx]?.service && (
+                    <div className="bg-organic-50 border border-organic-200/50 rounded-xl px-4 py-1.5 self-start sm:self-auto">
+                      <span className="text-[10px] font-mono uppercase text-organic-500 tracking-wider font-mono">
+                        Ritual: {testimonials[activeTestimonialIdx]?.service}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </motion.div>
+            </AnimatePresence>
+
+            {/* Carousel Controls */}
+            <div className="flex items-center justify-between border-t border-organic-100 pt-6 mt-8">
+              <div className="flex gap-1.5">
+                {testimonials.map((_, idx) => (
+                  <button
+                    key={idx}
+                    onClick={() => setActiveTestimonialIdx(idx)}
+                    className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
+                      idx === activeTestimonialIdx ? "w-6 bg-organic-600" : "w-2 bg-organic-200 hover:bg-organic-300"
+                    }`}
+                    aria-label={`Go to slide ${idx + 1}`}
+                  />
+                ))}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() =>
+                    setActiveTestimonialIdx((prev) => (prev === 0 ? testimonials.length - 1 : prev - 1))
+                  }
+                  className="p-2 rounded-full border border-organic-200 text-organic-600 hover:bg-organic-50 active:scale-95 transition-all cursor-pointer"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <button
+                  onClick={() =>
+                    setActiveTestimonialIdx((prev) => (prev === testimonials.length - 1 ? 0 : prev + 1))
+                  }
+                  className="p-2 rounded-full border border-organic-200 text-organic-600 hover:bg-organic-50 active:scale-95 transition-all cursor-pointer"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Interactive Addition Form */}
+          <div className="mt-12 text-center">
+            {!showAddTestimonial ? (
+              <button
+                onClick={() => setShowAddTestimonial(true)}
+                className="bg-organic-850 hover:bg-organic-900 text-amber-400 font-mono text-[11px] font-bold uppercase tracking-wider px-6 py-3 rounded-full border border-amber-500/25 transition-all shadow-md inline-flex items-center gap-2 cursor-pointer"
+              >
+                Share Your Wellness Experience
+              </button>
+            ) : (
+              <motion.div
+                initial={{ opacity: 0, y: 15 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="max-w-xl mx-auto bg-white border border-organic-200 rounded-3xl p-6 sm:p-8 text-left shadow-lg space-y-6"
+              >
+                <div className="flex justify-between items-center pb-4 border-b border-organic-100">
+                  <h3 className="font-serif text-lg text-organic-850">Share Your Wellness Journey</h3>
+                  <button
+                    onClick={() => setShowAddTestimonial(false)}
+                    className="text-xs text-organic-400 hover:text-organic-600 font-mono uppercase tracking-widest cursor-pointer font-mono"
+                  >
+                    Cancel
+                  </button>
+                </div>
+
+                {testimonialSubmitted ? (
+                  <div className="py-8 text-center space-y-3">
+                    <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-green-50 text-green-600 border border-green-200">
+                      <Check className="h-6 w-6" />
+                    </div>
+                    <h4 className="font-serif text-lg text-organic-800">Thank You for Sharing</h4>
+                    <p className="text-xs text-organic-500 font-light leading-relaxed">
+                      Your authentic review helps support other seekers on their wellness journeys. It is now featured in our active client carousel!
+                    </p>
+                  </div>
+                ) : (
+                  <form onSubmit={handleAddTestimonialSubmit} className="space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <label className="text-[10px] font-mono uppercase text-organic-500 tracking-wider block font-mono">
+                          Full Name
+                        </label>
+                        <input
+                          required
+                          type="text"
+                          placeholder="e.g. Liam Sterling"
+                          value={newTestimonial.name}
+                          onChange={(e) => setNewTestimonial({ ...newTestimonial, name: e.target.value })}
+                          className="w-full bg-stone-50 border border-organic-200/80 rounded-xl px-4 py-2.5 text-xs text-organic-850 focus:outline-none focus:border-organic-450 focus:bg-white transition-all"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="text-[10px] font-mono uppercase text-organic-500 tracking-wider block font-mono">
+                          Selected Ritual
+                        </label>
+                        <select
+                          value={newTestimonial.service}
+                          onChange={(e) => setNewTestimonial({ ...newTestimonial, service: e.target.value })}
+                          className="w-full bg-stone-50 border border-organic-200/80 rounded-xl px-3 py-2.5 text-xs text-organic-850 focus:outline-none focus:border-organic-450 focus:bg-white transition-all cursor-pointer"
+                        >
+                          <option value="Nuru Massage Experience">Nuru Massage Experience</option>
+                          <option value="VIP Wellness Experience">VIP Wellness Experience</option>
+                          <option value="Myofascial Release Ceremony">Myofascial Release Ceremony</option>
+                          <option value="Nordic Deep Tissue Therapy">Nordic Deep Tissue Therapy</option>
+                          <option value="Lymphatic Cleansing Ritual">Lymphatic Cleansing Ritual</option>
+                          <option value="Lomi Lomi Restorative Session">Lomi Lomi Restorative Session</option>
+                          <option value="Signature Swedish Therapy">Signature Swedish Therapy</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="text-[10px] font-mono uppercase text-organic-500 tracking-wider block font-mono">
+                        Wellness Experience Rating
+                      </label>
+                      <div className="flex gap-2">
+                        {[1, 2, 3, 4, 5].map((val) => (
+                          <button
+                            type="button"
+                            key={val}
+                            onClick={() => setNewTestimonial({ ...newTestimonial, rating: val })}
+                            className="p-1.5 rounded-lg border border-organic-200/50 hover:bg-organic-50 transition-all flex items-center justify-center cursor-pointer"
+                          >
+                            <Star
+                              className={`h-5 w-5 ${
+                                val <= newTestimonial.rating
+                                  ? "fill-amber-400 text-amber-400"
+                                  : "text-organic-300 hover:text-amber-300"
+                              }`}
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label className="text-[10px] font-mono uppercase text-organic-500 tracking-wider block font-mono">
+                        Your Wellness Journey Quote
+                      </label>
+                      <textarea
+                        required
+                        rows={3}
+                        placeholder="Tell us about the physical relief, clarity, or stillness you found during your session..."
+                        value={newTestimonial.quote}
+                        onChange={(e) => setNewTestimonial({ ...newTestimonial, quote: e.target.value })}
+                        className="w-full bg-stone-50 border border-organic-200/80 rounded-xl p-4 text-xs text-organic-850 focus:outline-none focus:border-organic-450 focus:bg-white transition-all resize-none leading-relaxed"
+                      />
+                    </div>
+
+                    <button
+                      type="submit"
+                      className="w-full bg-organic-800 hover:bg-organic-900 text-white font-mono text-[10px] font-bold uppercase tracking-widest py-3.5 rounded-xl transition-all cursor-pointer shadow-md font-mono"
+                    >
+                      Publish Wellness Experience
+                    </button>
+                  </form>
+                )}
+              </motion.div>
+            )}
           </div>
         </div>
       </section>
@@ -842,7 +1142,7 @@ export default function HomeView({ setCurrentTab, onBookClick, onSelectService }
       </section>
 
       {/* PROFESSIONAL GALLERY (MASONRY LAYOUT) */}
-      <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8" id="sanctuary-gallery">
         <div className="text-center max-w-3xl mx-auto space-y-4 mb-16">
           <span className="text-xs font-mono tracking-[0.25em] text-organic-600 uppercase font-semibold block">
             The Space Of Stillness
@@ -851,34 +1151,131 @@ export default function HomeView({ setCurrentTab, onBookClick, onSelectService }
             Our Sanctuary Spaces & Environment
           </h2>
           <p className="text-organic-500 font-light leading-relaxed sans text-sm">
-            Step virtually inside Elara Wellness. A visual tour of our private heated treatment chambers, therapeutic equipment, raw botanical oils bar, and post-session meditation gardens.
+            Step virtually inside Elara Wellness. A visual tour of our private heated treatment chambers, therapeutic equipment, raw botanical oils bar, and post-session meditation gardens. Click on any frame to explore in high-resolution detail.
           </p>
         </div>
 
         {/* Masonry grid with unique aspect ratios and dynamic sizing */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 auto-rows-[220px]">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 auto-rows-[250px] md:auto-rows-[280px]">
           {galleryImages.map((img, idx) => (
             <div 
               key={idx}
-              className={`group overflow-hidden rounded-3xl border border-organic-200 bg-organic-100 shadow-sm relative ${img.span}`}
+              onClick={() => setLightboxIndex(idx)}
+              className={`group overflow-hidden rounded-3xl border border-organic-200 bg-organic-100 shadow-sm relative cursor-pointer ${img.span} transition-all duration-300 hover:shadow-lg`}
+              id={`gallery-item-${idx}`}
             >
               <img
                 src={img.url}
                 alt={img.caption}
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
+                loading="lazy"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end p-6">
-                <div className="text-left text-white space-y-1">
+              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end p-6">
+                <div className="text-left text-white space-y-1.5 w-full">
                   <div className="flex items-center gap-1.5">
-                    <Camera className="h-4 w-4 text-amber-300" />
-                    <span className="text-[9px] font-mono uppercase tracking-widest text-amber-300 font-bold">Sanctuary Archive</span>
+                    <Camera className="h-3.5 w-3.5 text-amber-300" />
+                    <span className="text-[9px] font-mono uppercase tracking-widest text-amber-300 font-semibold">Sanctuary Portfolio</span>
                   </div>
-                  <h4 className="font-serif text-lg font-light text-stone-100">{img.caption}</h4>
+                  <h4 className="font-serif text-lg font-normal text-stone-100 tracking-wide">{img.caption}</h4>
+                  <p className="text-[11px] text-stone-300 font-light line-clamp-2 leading-relaxed font-sans">{img.description}</p>
                 </div>
               </div>
             </div>
           ))}
         </div>
+
+        {/* ELEGANT LIGHTBOX COMPONENT */}
+        <AnimatePresence>
+          {lightboxIndex !== null && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/95 backdrop-blur-xl z-[9999] flex flex-col justify-between p-4 md:p-8 select-none"
+              onClick={() => setLightboxIndex(null)}
+              id="gallery-lightbox"
+            >
+              {/* Lightbox Header Controls */}
+              <div className="flex items-center justify-between text-white/80 w-full max-w-7xl mx-auto z-10 py-2">
+                <div className="text-left">
+                  <span className="text-[10px] font-mono uppercase tracking-widest text-stone-400">Sanctuary View</span>
+                  <div className="text-xs text-stone-300 font-mono mt-0.5">
+                    {lightboxIndex + 1} <span className="text-stone-500">/</span> {galleryImages.length}
+                  </div>
+                </div>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setLightboxIndex(null);
+                  }}
+                  className="p-3 rounded-full bg-white/5 border border-white/10 hover:bg-white/15 text-white transition-colors cursor-pointer"
+                  id="lightbox-close-btn"
+                  aria-label="Close Lightbox"
+                >
+                  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+
+              {/* Main Content (Image & Navigations) */}
+              <div className="flex-1 flex items-center justify-center relative max-w-7xl mx-auto w-full">
+                {/* Previous Button */}
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setLightboxIndex((prev) => (prev === null ? 0 : (prev - 1 + galleryImages.length) % galleryImages.length));
+                  }}
+                  className="absolute left-2 md:left-4 p-3 rounded-full bg-black/40 border border-white/10 hover:bg-white/15 text-white transition-all duration-200 z-10 cursor-pointer"
+                  id="lightbox-prev-btn"
+                  aria-label="Previous Image"
+                >
+                  <ChevronLeft className="h-6 w-6" />
+                </button>
+
+                {/* Lightbox Active Image Frame */}
+                <motion.div 
+                  key={lightboxIndex}
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.95 }}
+                  transition={{ duration: 0.3 }}
+                  className="max-h-[70vh] max-w-[90vw] md:max-w-[75vw] rounded-2xl overflow-hidden border border-white/10 shadow-2xl bg-stone-900"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <img
+                    src={galleryImages[lightboxIndex].url}
+                    alt={galleryImages[lightboxIndex].caption}
+                    className="max-h-[70vh] object-contain mx-auto"
+                  />
+                </motion.div>
+
+                {/* Next Button */}
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setLightboxIndex((prev) => (prev === null ? 0 : (prev + 1) % galleryImages.length));
+                  }}
+                  className="absolute right-2 md:right-4 p-3 rounded-full bg-black/40 border border-white/10 hover:bg-white/15 text-white transition-all duration-200 z-10 cursor-pointer"
+                  id="lightbox-next-btn"
+                  aria-label="Next Image"
+                >
+                  <ChevronRight className="h-6 w-6" />
+                </button>
+              </div>
+
+              {/* Lightbox Footer Details */}
+              <div className="w-full max-w-3xl mx-auto text-center text-white space-y-2 z-10 py-4 pb-6 md:pb-2">
+                <h3 className="font-serif text-2xl font-light text-stone-100 tracking-wide">
+                  {galleryImages[lightboxIndex].caption}
+                </h3>
+                <p className="text-sm text-stone-300 font-light max-w-2xl mx-auto leading-relaxed font-sans">
+                  {galleryImages[lightboxIndex].description}
+                </p>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </section>
 
       {/* Collapsible FAQ Section */}
@@ -941,10 +1338,10 @@ export default function HomeView({ setCurrentTab, onBookClick, onSelectService }
             </div>
 
             <div className="space-y-4 text-sm text-organic-200 sans font-light">
-              <div className="flex items-center gap-3">
-                <Phone className="h-5 w-5 text-organic-350 shrink-0" />
-                <span>+1 (555) 019-9888</span>
-              </div>
+              <a href="tel:+12017441637" className="flex items-center gap-3 hover:text-amber-300 transition-colors group">
+                <Phone className="h-5 w-5 text-organic-350 shrink-0 group-hover:text-amber-300 transition-colors" />
+                <span>+1 (201) 744 1637</span>
+              </a>
               <div className="flex items-center gap-3">
                 <Mail className="h-5 w-5 text-organic-350 shrink-0" />
                 <span>appointments@elarawellness.com</span>

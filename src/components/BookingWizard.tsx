@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { 
   Calendar, Clock, User, Mail, Phone, MapPin, Sparkles, FileText, 
   ChevronRight, ChevronLeft, CreditCard, Gift, Landmark, CheckCircle2, 
-  Upload, X, Clipboard, ArrowRight, RefreshCw, Activity, ShieldAlert
+  Upload, X, Clipboard, ArrowRight, RefreshCw, Activity, ShieldAlert, Printer
 } from "lucide-react";
 import { AVAILABLE_SERVICES, SPECIAL_TREATMENTS, Service } from "../types";
 
@@ -493,7 +493,7 @@ export default function BookingWizard({ initialServiceId, onSuccessClose }: Book
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     className="w-full bg-organic-50 border border-organic-200 rounded-xl pl-10 pr-4 py-3 text-xs text-organic-800 focus:outline-none focus:border-organic-600 focus:ring-1 focus:ring-organic-600 transition-all"
-                    placeholder="+1 (555) 000-0000"
+                    placeholder="+1 (201) 744 1637"
                   />
                 </div>
               </div>
@@ -1382,14 +1382,127 @@ export default function BookingWizard({ initialServiceId, onSuccessClose }: Book
               </div>
             </div>
 
-            <div className="pt-4 flex justify-center gap-4">
+            <div className="pt-4 flex flex-col sm:flex-row justify-center items-center gap-4">
               <button
                 type="button"
                 onClick={onSuccessClose}
-                className="bg-organic-600 hover:bg-organic-700 text-white font-bold tracking-widest text-xs uppercase px-8 py-3.5 rounded-full cursor-pointer shadow-sm transition-all"
+                className="w-full sm:w-auto bg-organic-600 hover:bg-organic-700 text-white font-bold tracking-widest text-xs uppercase px-8 py-3.5 rounded-full cursor-pointer shadow-sm transition-all"
               >
                 Close & Return
               </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="w-full sm:w-auto bg-white hover:bg-organic-100 text-organic-700 border border-organic-300 font-bold tracking-widest text-xs uppercase px-8 py-3.5 rounded-full cursor-pointer shadow-sm transition-all flex items-center justify-center gap-2"
+              >
+                <Printer className="h-4 w-4" />
+                Print Appointment Summary
+              </button>
+            </div>
+
+            {/* Elegant Portrait Print Slip (hidden on screen, visible only when printing) */}
+            <div className="print-section hidden print:block bg-white text-black font-sans p-8 space-y-8 max-w-2xl mx-auto text-left border border-stone-200">
+              <div className="text-center border-b-2 border-stone-800 pb-6">
+                <p className="text-xs font-mono tracking-widest uppercase text-stone-500">Bespoke Therapeutic Bodywork</p>
+                <h1 className="text-3xl font-serif tracking-tight text-stone-900 mt-1">ELARA SOMATIC SANCTUARY</h1>
+                <p className="text-xs text-stone-500 font-mono mt-1">Elite Springs, NY • Tel: +1 (201) 744 1637</p>
+              </div>
+
+              <div className="flex justify-between items-center bg-stone-100 p-4 border border-stone-200 rounded">
+                <div>
+                  <p className="text-xs font-mono uppercase text-stone-500">Booking Reference</p>
+                  <p className="text-lg font-mono font-bold text-stone-900">{successBooking.id}</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-xs font-mono uppercase text-stone-500">Status</p>
+                  <p className="text-sm font-bold uppercase tracking-wider text-amber-700">Pending Review</p>
+                </div>
+              </div>
+
+              <div className="space-y-6">
+                <div>
+                  <h3 className="text-xs font-mono uppercase tracking-wider text-stone-500 border-b border-stone-200 pb-1 mb-3">1. GUEST INTEL & LOGISTICS</h3>
+                  <table className="w-full text-xs">
+                    <tbody>
+                      <tr className="border-b border-stone-100"><td className="py-2 text-stone-500 w-1/3">Full Name</td><td className="py-2 text-stone-900 font-medium">{successBooking.fullName}</td></tr>
+                      <tr className="border-b border-stone-100"><td className="py-2 text-stone-500">Email Address</td><td className="py-2 text-stone-900 font-mono">{successBooking.email}</td></tr>
+                      <tr className="border-b border-stone-100"><td className="py-2 text-stone-500">Phone Number</td><td className="py-2 text-stone-900 font-mono">{successBooking.phone}</td></tr>
+                      <tr className="border-b border-stone-100"><td className="py-2 text-stone-500">Location</td><td className="py-2 text-stone-900">{successBooking.city}, {successBooking.country}</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <div>
+                  <h3 className="text-xs font-mono uppercase tracking-wider text-stone-500 border-b border-stone-200 pb-1 mb-3">2. RITUAL & TREATMENT CRITERIA</h3>
+                  <table className="w-full text-xs">
+                    <tbody>
+                      <tr className="border-b border-stone-100"><td className="py-2 text-stone-500 w-1/3">Selected Ceremony</td><td className="py-2 text-stone-900 font-medium">{successBooking.serviceSelected}</td></tr>
+                      <tr className="border-b border-stone-100"><td className="py-2 text-stone-500">Scheduled Date</td><td className="py-2 text-stone-900 font-medium">{successBooking.appointmentDate}</td></tr>
+                      <tr className="border-b border-stone-100"><td className="py-2 text-stone-500">Arrival Window</td><td className="py-2 text-stone-900 font-medium">{successBooking.appointmentTime}</td></tr>
+                      <tr className="border-b border-stone-100"><td className="py-2 text-stone-500">Therapist Profile</td><td className="py-2 text-stone-900">{successBooking.therapist || "No Preference"}</td></tr>
+                      <tr className="border-b border-stone-100"><td className="py-2 text-stone-500">Pressure Preference</td><td className="py-2 text-stone-900">{successBooking.pressureLevel || "Medium"}</td></tr>
+                      <tr className="border-b border-stone-100"><td className="py-2 text-stone-500">Treatment Fee</td><td className="py-2 text-stone-900 font-bold">${servicePrice}.00 USD</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                {(successBooking.areasOfAttention || successBooking.healthInformation || successBooking.medicalConsiderations || (successBooking.customizationOptions && successBooking.customizationOptions.length > 0)) && (
+                  <div>
+                    <h3 className="text-xs font-mono uppercase tracking-wider text-stone-500 border-b border-stone-200 pb-1 mb-3">3. SOMATIC PROFILE & INTAKE</h3>
+                    <div className="space-y-3 text-xs leading-relaxed">
+                      {successBooking.customizationOptions && successBooking.customizationOptions.length > 0 && (
+                        <div>
+                          <p className="text-[10px] font-mono uppercase text-stone-500">Wellness Focus Areas:</p>
+                          <p className="text-stone-900 font-medium mt-0.5">{successBooking.customizationOptions.join(" • ")}</p>
+                        </div>
+                      )}
+                      {successBooking.areasOfAttention && (
+                        <div>
+                          <p className="text-[10px] font-mono uppercase text-stone-500">Primary Areas of Attention:</p>
+                          <p className="text-stone-800 italic mt-0.5">"{successBooking.areasOfAttention}"</p>
+                        </div>
+                      )}
+                      {successBooking.healthInformation && (
+                        <div>
+                          <p className="text-[10px] font-mono uppercase text-stone-500">Somatic Sensitivities & Medical History:</p>
+                          <p className="text-stone-800 italic mt-0.5">"{successBooking.healthInformation}"</p>
+                        </div>
+                      )}
+                      {successBooking.medicalConsiderations && (
+                        <div>
+                          <p className="text-[10px] font-mono uppercase text-stone-500">Medical Considerations:</p>
+                          <p className="text-stone-800 italic mt-0.5">"{successBooking.medicalConsiderations}"</p>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <h3 className="text-xs font-mono uppercase tracking-wider text-stone-500 border-b border-stone-200 pb-1 mb-3">4. BILLING & PRE-PAYMENT AUDIT</h3>
+                  <table className="w-full text-xs">
+                    <tbody>
+                      <tr className="border-b border-stone-100"><td className="py-2 text-stone-500 w-1/3">Payment Method</td><td className="py-2 text-stone-900 uppercase font-mono">{successBooking.paymentMethod.replace(/_/g, " ")}</td></tr>
+                      {successBooking.paymentMethod === "apple_gift_card" && (
+                        <>
+                          <tr className="border-b border-stone-100"><td className="py-2 text-stone-500">Voucher Currency</td><td className="py-2 text-stone-900">{successBooking.giftCardCurrency || "USD"}</td></tr>
+                          <tr className="border-b border-stone-100"><td className="py-2 text-stone-500">Voucher Declared Value</td><td className="py-2 text-stone-900">${successBooking.giftCardValue || servicePrice}.00</td></tr>
+                        </>
+                      )}
+                      <tr className="border-b border-stone-100"><td className="py-2 text-stone-500">Submission Timestamp</td><td className="py-2 text-stone-900 font-mono">{new Date(successBooking.submissionDate || Date.now()).toLocaleString()}</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="border-t border-stone-300 pt-6 text-center space-y-2">
+                <p className="text-[11px] text-stone-600 leading-relaxed max-w-md mx-auto">
+                  A verification confirmation code and digital entry badge will be dispatched to your registered email address (<span className="font-semibold">{successBooking.email}</span>) within 1-2 hours upon manual review of the loaded pre-payment voucher or transaction signature.
+                </p>
+                <p className="text-[10px] text-stone-400 font-mono uppercase">
+                  ELARA WELLNESS SANCTUARY © 2026 • SECURITY INTAKE RECORD
+                </p>
+              </div>
             </div>
           </motion.div>
         )}

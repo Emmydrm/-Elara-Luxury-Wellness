@@ -6,6 +6,7 @@ import {
   Trash2, RefreshCw, ZoomIn, ZoomOut, FileText, Calendar, Clock, 
   User, Mail, Phone, MapPin, Activity, Terminal, AlertCircle, Sparkles 
 } from "lucide-react";
+import { AVAILABLE_SERVICES, SPECIAL_TREATMENTS } from "../types";
 
 export default function AdminPortal() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -36,6 +37,15 @@ export default function AdminPortal() {
 
   const addLog = (message: string) => {
     setLogs((prev) => [`[${new Date().toLocaleTimeString()}] ${message}`, ...prev]);
+  };
+
+  const getBookingServicePrice = (booking: any) => {
+    const serviceName = booking?.serviceSelected;
+    if (!serviceName) return "$0";
+    if (serviceName === "Customized Treatment Plan") return "$160";
+    const found = AVAILABLE_SERVICES.find(s => s.name === serviceName) || 
+                  SPECIAL_TREATMENTS.find(s => s.name === serviceName);
+    return found ? `$${found.price}` : "$110";
   };
 
   // Authenticate Admin via real API call
@@ -493,6 +503,7 @@ export default function AdminPortal() {
       b.fullName.toLowerCase().includes(searchQuery.toLowerCase()) ||
       b.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
       b.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (b.serviceSelected && b.serviceSelected.toLowerCase().includes(searchQuery.toLowerCase())) ||
       (b.notes && b.notes.toLowerCase().includes(searchQuery.toLowerCase())) ||
       (b.giftCardType && b.giftCardType.toLowerCase().includes(searchQuery.toLowerCase()));
 
@@ -1224,9 +1235,9 @@ export default function AdminPortal() {
                           <p className="text-organic-600 flex items-center gap-1.5 font-light">
                             <Mail className="h-3.5 w-3.5 text-organic-400" /> {selectedBooking.email}
                           </p>
-                          <p className="text-organic-600 flex items-center gap-1.5 font-light">
+                          <a href={`tel:${selectedBooking.phone}`} className="text-organic-600 hover:text-organic-800 flex items-center gap-1.5 font-light transition-colors">
                             <Phone className="h-3.5 w-3.5 text-organic-400" /> {selectedBooking.phone}
-                          </p>
+                          </a>
                           <p className="text-organic-600 flex items-center gap-1.5 font-light">
                             <MapPin className="h-3.5 w-3.5 text-organic-400" /> {selectedBooking.city}, {selectedBooking.country}
                           </p>
@@ -1234,13 +1245,48 @@ export default function AdminPortal() {
                       </div>
 
                       <div className="space-y-1">
-                        <span className="text-[10px] font-mono uppercase text-organic-400 tracking-wider block">Ceremony Choice</span>
-                        <div className="bg-organic-50 p-3 rounded-xl border border-organic-200/50 space-y-1">
-                          <p className="font-serif text-sm italic font-medium text-organic-800">{selectedBooking.serviceSelected}</p>
-                          <p className="text-organic-500 font-light text-[11px] flex items-center gap-1 mt-1">
-                            <Calendar className="h-3 w-3 text-organic-400" /> {selectedBooking.appointmentDate}
-                            <Clock className="h-3 w-3 text-organic-400 ml-1.5" /> {selectedBooking.appointmentTime}
-                          </p>
+                        <span className="text-[10px] font-mono uppercase text-organic-400 tracking-wider block">Ceremony Choice & Transaction Details</span>
+                        <div className="bg-organic-50 p-4 rounded-xl border border-organic-200/50 space-y-3">
+                          <div className="space-y-1">
+                            <span className="text-[9px] font-mono uppercase text-organic-400">Selected Service:</span>
+                            <p className="font-serif text-sm italic font-medium text-organic-800">{selectedBooking.serviceSelected}</p>
+                          </div>
+                          
+                          <div className="grid grid-cols-2 gap-3 pt-2 border-t border-organic-200/40">
+                            <div>
+                              <span className="text-[9px] font-mono uppercase text-organic-400 block">Service Price:</span>
+                              <span className="text-sm font-serif font-bold text-amber-600">{getBookingServicePrice(selectedBooking)}</span>
+                            </div>
+                            <div>
+                              <span className="text-[9px] font-mono uppercase text-organic-400 block">Payment Status:</span>
+                              <span className={`inline-block text-[10px] font-mono uppercase px-2 py-0.5 rounded font-semibold ${
+                                selectedBooking.bookingStatus === "Approved" ? "bg-green-100 text-green-800" :
+                                selectedBooking.bookingStatus === "Rejected" ? "bg-red-100 text-red-800" :
+                                selectedBooking.bookingStatus?.includes("Review") ? "bg-purple-100 text-purple-800" :
+                                "bg-amber-100 text-amber-800"
+                              }`}>
+                                {selectedBooking.bookingStatus || "Pending"}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-3 pt-2 border-t border-organic-200/40 text-[11px] text-organic-600 font-light">
+                            <div>
+                              <span className="text-[9px] font-mono uppercase text-organic-400 block">Appointment Schedule:</span>
+                              <p className="flex items-center gap-1 mt-0.5">
+                                <Calendar className="h-3 w-3 text-organic-400 shrink-0" /> {selectedBooking.appointmentDate}
+                              </p>
+                              <p className="flex items-center gap-1 mt-0.5">
+                                <Clock className="h-3 w-3 text-organic-400 shrink-0" /> {selectedBooking.appointmentTime}
+                              </p>
+                            </div>
+                            <div>
+                              <span className="text-[9px] font-mono uppercase text-organic-400 block">Submission Date:</span>
+                              <p className="font-mono text-[10px] text-organic-500 mt-1">
+                                {selectedBooking.submissionDate ? new Date(selectedBooking.submissionDate).toLocaleString() : "N/A"}
+                              </p>
+                            </div>
+                          </div>
                         </div>
                       </div>
 
