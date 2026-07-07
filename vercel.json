@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "rewrites": [
+    {
+      "source": "/bookings",
+      "destination": "/api/server"
+    },
+    {
+      "source": "/bookings/(.*)",
+      "destination": "/api/server"
+    }
+  ]
+}
