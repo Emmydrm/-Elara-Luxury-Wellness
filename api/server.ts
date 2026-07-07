@@ -1,8 +1,9 @@
 import express from "express";
-import path from "path";
 import { sendConfirmationEmail, sendReminderEmail, parseAppointmentDateTime } from "./email";
 import { initializeApp, getApps } from "firebase/app";
 import { initializeFirestore, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, query, orderBy, limit } from "firebase/firestore";
+
+// Firebase Client Configuration
 const firebaseConfig = {
   projectId: "gen-lang-client-0302807451",
   appId: "1:239816819705:web:670101797e0d5ac4c3f328",
@@ -12,6 +13,7 @@ const firebaseConfig = {
   storageBucket: "gen-lang-client-0302807451.appspot.com",
   messagingSenderId: "239816819705"
 };
+
 // Initialize Firebase Client SDK
 const firebaseApp = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
 const db = initializeFirestore(firebaseApp, {
@@ -155,7 +157,7 @@ app.post("/api/bookings", async (req, res) => {
 
     const bookingId = `book_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
     console.log(`[ApiBooking] Processing new booking request for guest: ${fullName}, ID: ${bookingId}, Method: ${paymentMethod}`);
-    
+
     let receiptImageUrl = "";
     let giftCardFrontUrl = "";
     let giftCardBackUrl = "";
@@ -227,7 +229,7 @@ app.post("/api/bookings", async (req, res) => {
 
     await saveBooking(newBooking);
     await addLog(`New booking request submitted by ${fullName} for ${serviceSelected}`, "info");
-    
+
     if (paymentMethod === "apple_gift_card") {
       await addLog(`Apple Gift Card verification details submitted for booking ${bookingId}. Value: ${giftCardCurrency} ${giftCardValue}`, "success");
     } else {
@@ -305,7 +307,7 @@ app.delete("/api/admin/bookings/:id", requireAdmin, async (req, res) => {
 app.patch("/api/admin/bookings/:id", requireAdmin, async (req, res) => {
   const { id } = req.params;
   const { status, internalNotes, assignedTherapist, appointmentDate, appointmentTime, customerNotes } = req.body;
-  
+
   const validStatuses = ["Pending", "Payment Under Review", "Approved", "Scheduled", "Completed", "Rejected", "Pending Verification", "Under Review", "Additional Information Required"];
   if (status && !validStatuses.includes(status)) {
     return res.status(400).json({ error: "Invalid booking status" });
@@ -363,10 +365,10 @@ app.patch("/api/admin/bookings/:id", requireAdmin, async (req, res) => {
 
     const docPath = `bookings/${id}`;
     console.log(`[Firestore Write Initiated] Path: ${docPath}, Document ID: ${id}`);
-    
+
     await updateDoc(docRef, updateData);
     console.log(`[Firestore Write Success] Successfully updated document at path: ${docPath}, ID: ${id}`);
-    
+
     const updatedBooking = { ...booking, ...updateData };
     res.json({ success: true, booking: updatedBooking });
   } catch (err: any) {
@@ -411,7 +413,7 @@ async function runReminderScheduler(): Promise<void> {
     const bookings = await getBookings();
     const now = new Date();
     console.log(`[Scheduler] Checking for upcoming appointments (Current time: ${now.toISOString()})...`);
-    
+
     for (const booking of bookings) {
       const invalidStatuses = ["Rejected", "Completed"];
       if (invalidStatuses.includes(booking.bookingStatus)) continue;
@@ -439,10 +441,10 @@ async function runReminderScheduler(): Promise<void> {
   }
 }
 
-// Background scheduler initialization (safe for serverless platform cold starts)
-setTimeout(() => {
-  runReminderScheduler().catch(console.error);
-}, 5000);
+// NOTE: setTimeout-based scheduling removed here — it is unreliable on Vercel's
+// serverless runtime, since functions can be frozen/killed between requests.
+// Use a Vercel Cron Job (in vercel.json) hitting /api/admin/trigger-reminders
+// on a schedule instead. See below for a sample cron config.
 
 // Export for Vercel Serverless environment
 export default app;
