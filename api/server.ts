@@ -2,7 +2,7 @@ import express from "express";
 import path from "path";
 import fs from "fs";
 import { createServer as createViteServer } from "vite";
-import { sendConfirmationEmail, sendReminderEmail, parseAppointmentDateTime } from "../server/email.js";
+import { sendConfirmationEmail, sendReminderEmail, parseAppointmentDateTime } from "./email";
 import { initializeApp, getApps } from "firebase/app";
 import { initializeFirestore, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, query, orderBy, limit } from "firebase/firestore";
 
