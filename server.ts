@@ -1,29 +1,23 @@
 import express from "express";
 import path from "path";
+import fs from "fs";
 import { createServer as createViteServer } from "vite";
 import { sendConfirmationEmail, sendReminderEmail, parseAppointmentDateTime } from "./server/email";
-import { initializeApp, getApps } from "firebase-admin/app";
-import { getFirestore } from "firebase-admin/firestore";
+import { initializeApp, getApps } from "firebase/app";
+import { initializeFirestore, doc, getDoc, getDocs, setDoc, deleteDoc, collection, query, orderBy, limit } from "firebase/firestore";
 
 const PORT = 3000;
 
-// Initialize Firebase Admin SDK
-const firebaseConfig = {
-  projectId: "gen-lang-client-0302807451"
-};
+// Load Firebase Client Configuration
+const firebaseConfig = JSON.parse(
+  fs.readFileSync(path.join(process.cwd(), "firebase-applet-config.json"), "utf8")
+);
 
-if (getApps().length === 0) {
-  initializeApp({
-    projectId: firebaseConfig.projectId
-  });
-  console.log("[FirebaseAdmin] Initialized successfully.");
-}
-
-const db = getFirestore("ai-studio-massagetherapywe-21e2f08c-4a10-4c04-b2cc-d58ea639f195");
-
-// Collections Reference
-const bookingsCol = db.collection("bookings");
-const logsCol = db.collection("logs");
+// Initialize Firebase Client SDK (Node.js compatible) with support for ignoring undefined properties
+const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
+const db = initializeFirestore(app, {
+  ignoreUndefinedProperties: true
+}, firebaseConfig.firestoreDatabaseId);
 
 // Interfaces
 interface Booking {
@@ -80,59 +74,40 @@ interface AdminLog {
   type: "info" | "success" | "warning" | "danger";
 }
 
-// Cloud Database Helper Functions (Asynchronous, no local files)
+// Cloud Database Helper Functions using Client SDK - Direct & Primary Persistence
 async function getBookings(): Promise<Booking[]> {
-  try {
-    const snapshot = await bookingsCol.orderBy("submissionDate", "desc").get();
-    const bookings: Booking[] = [];
-    snapshot.forEach(doc => {
-      bookings.push(doc.data() as Booking);
-    });
-    return bookings;
-  } catch (err) {
-    console.error("[Firestore] Error fetching bookings:", err);
-    return [];
-  }
+  const querySnapshot = await getDocs(query(collection(db, "bookings"), orderBy("submissionDate", "desc")));
+  const bookings: Booking[] = [];
+  querySnapshot.forEach(docSnap => {
+    bookings.push(docSnap.data() as Booking);
+  });
+  return bookings;
 }
 
 async function saveBooking(booking: Booking): Promise<void> {
-  try {
-    await bookingsCol.doc(booking.id).set(booking);
-    console.log(`[Firestore] Saved booking record for ${booking.id}`);
-  } catch (err) {
-    console.error(`[Firestore] Error saving booking record for ${booking.id}:`, err);
-    throw err;
-  }
+  await setDoc(doc(db, "bookings", booking.id), booking);
+  console.log(`[Firestore] Saved booking record for ${booking.id}`);
 }
 
 async function getLogs(): Promise<AdminLog[]> {
-  try {
-    const snapshot = await logsCol.orderBy("timestamp", "desc").limit(100).get();
-    const logs: AdminLog[] = [];
-    snapshot.forEach(doc => {
-      logs.push(doc.data() as AdminLog);
-    });
-    return logs;
-  } catch (err) {
-    console.error("[Firestore] Error fetching logs:", err);
-    return [];
-  }
+  const querySnapshot = await getDocs(query(collection(db, "logs"), orderBy("timestamp", "desc"), limit(100)));
+  const logs: AdminLog[] = [];
+  querySnapshot.forEach(docSnap => {
+    logs.push(docSnap.data() as AdminLog);
+  });
+  return logs;
 }
 
 async function addLog(message: string, type: "info" | "success" | "warning" | "danger" = "info"): Promise<void> {
-  try {
-    const logId = `log_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`;
-    const newLog: AdminLog = {
-      id: logId,
-      timestamp: new Date().toISOString(),
-      message,
-      type,
-    };
-    await logsCol.doc(logId).set(newLog);
-    console.log(`[FirestoreLog] Log saved: [${type.toUpperCase()}] ${message}`);
-  } catch (err) {
-    console.error("[FirestoreLog] Error adding log:", err);
-  }
+  const logId = `log_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`;
+  const newLog: AdminLog = {
+    id: logId,
+    timestamp: new Date().toISOString(),
+    message,
+    type,
+  };
+  await setDoc(doc(db, "logs", logId), newLog);
+  console.log(`[FirestoreLog] Log saved: [${type.toUpperCase()}] ${message}`);
 }
 
 async function startServer() {
@@ -283,11 +258,11 @@ async function startServer() {
       sendConfirmationEmail(newBooking, addLog).then(async (success) => {
         if (success) {
           try {
-            const currentBookingSnap = await bookingsCol.doc(newBooking.id).get();
-            if (currentBookingSnap.exists) {
+            const currentBookingSnap = await getDoc(doc(db, "bookings", newBooking.id));
+            if (currentBookingSnap.exists()) {
               const currentBooking = currentBookingSnap.data() as Booking;
               currentBooking.confirmationEmailSent = true;
-              await bookingsCol.doc(newBooking.id).set(currentBooking);
+              await setDoc(doc(db, "bookings", newBooking.id), currentBooking);
               console.log(`[EmailAsync] Confirmation email sent state updated in Firestore for booking ${newBooking.id}`);
             }
           } catch (err) {
@@ -334,14 +309,14 @@ async function startServer() {
   app.delete("/api/admin/bookings/:id", requireAdmin, async (req, res) => {
     const { id } = req.params;
     try {
-      const doc = await bookingsCol.doc(id).get();
-      if (!doc.exists) {
+      const docSnap = await getDoc(doc(db, "bookings", id));
+      if (!docSnap.exists()) {
         return res.status(404).json({ error: "Booking not found" });
       }
 
-      const booking = doc.data() as Booking;
+      const booking = docSnap.data() as Booking;
 
-      await bookingsCol.doc(id).delete();
+      await deleteDoc(doc(db, "bookings", id));
       await addLog(`Booking record for ${booking.fullName} was permanently deleted by admin`, "warning");
       res.json({ success: true });
     } catch (err: any) {
@@ -363,12 +338,12 @@ async function startServer() {
     }
 
     try {
-      const doc = await bookingsCol.doc(id).get();
-      if (!doc.exists) {
+      const docSnap = await getDoc(doc(db, "bookings", id));
+      if (!docSnap.exists()) {
         return res.status(404).json({ error: "Booking not found" });
       }
 
-      const booking = doc.data() as Booking;
+      const booking = docSnap.data() as Booking;
 
       if (status) {
         const oldStatus = booking.bookingStatus;
@@ -384,7 +359,7 @@ async function startServer() {
         await addLog(`Internal notes updated for Booking ID: ${id}`);
       }
 
-      await bookingsCol.doc(id).set(booking);
+      await setDoc(doc(db, "bookings", id), booking);
       res.json({ success: true, booking });
     } catch (err: any) {
       console.error("Admin update error:", err);
@@ -456,7 +431,7 @@ async function startServer() {
             
             // Mark as sent
             booking.reminderEmailSent = true;
-            await bookingsCol.doc(booking.id).set(booking);
+            await setDoc(doc(db, "bookings", booking.id), booking);
             updatedAny = true;
 
             sendReminderEmail(booking, addLog).catch(err => {
