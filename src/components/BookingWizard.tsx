@@ -57,6 +57,7 @@ export default function BookingWizard({ initialServiceId, onSuccessClose }: Book
   // Upload & compression progress indicators (simulated beautifully)
   const [frontUploadProgress, setFrontUploadProgress] = useState<number | null>(null);
   const [backUploadProgress, setBackUploadProgress] = useState<number | null>(null);
+  const [receiptUploadProgress, setReceiptUploadProgress] = useState<number | null>(null);
 
   // File Upload State
   const [fileObject, setFileObject] = useState<{ name: string; type: string; base64: string } | null>(null);
@@ -66,7 +67,7 @@ export default function BookingWizard({ initialServiceId, onSuccessClose }: Book
   const [successBooking, setSuccessBooking] = useState<any>(null);
 
   // Helper function to compress images using HTML5 Canvas on client side
-  const compressImage = (base64Str: string, maxWidth = 1200, maxHeight = 1200, quality = 0.75): Promise<string> => {
+  const compressImage = (base64Str: string, maxWidth = 500, maxHeight = 500, quality = 0.65): Promise<string> => {
     return new Promise((resolve) => {
       const img = new Image();
       img.src = base64Str;
@@ -104,9 +105,9 @@ export default function BookingWizard({ initialServiceId, onSuccessClose }: Book
     });
   };
 
-  // Process selected gift card files with progress indicators and compression
-  const validateAndProcessGiftCardFile = (file: File, side: "front" | "back") => {
-    console.log(`[GiftCardUpload] Started validation for ${side} image:`, { name: file.name, type: file.type, size: file.size });
+  // Process selected files with progress indicators and compression (Max Width/Height: 500px, Quality: 0.65)
+  const validateAndProcessFile = (file: File, type: "front" | "back" | "receipt") => {
+    console.log(`[FileUpload] Started validation for ${type} image:`, { name: file.name, type: file.type, size: file.size });
     
     // Validate file extension and MIME type
     const fileExt = file.name.split('.').pop()?.toLowerCase();
@@ -115,7 +116,7 @@ export default function BookingWizard({ initialServiceId, onSuccessClose }: Book
     
     if (!validTypes.includes(file.type) && (!fileExt || !validExts.includes(fileExt))) {
       const formatError = `Unsupported file format: ${file.type || "unknown"}. Please upload a JPG, JPEG, PNG, or WEBP image.`;
-      console.error(`[GiftCardUpload] Error: ${formatError}`);
+      console.error(`[FileUpload] Error: ${formatError}`);
       setError(formatError);
       return;
     }
@@ -124,34 +125,39 @@ export default function BookingWizard({ initialServiceId, onSuccessClose }: Book
     const maxSize = 10 * 1024 * 1024; // 10MB
     if (file.size > maxSize) {
       const sizeError = `File size (${(file.size / (1024 * 1024)).toFixed(2)}MB) exceeds the 10MB limit. Please upload a smaller image.`;
-      console.error(`[GiftCardUpload] Error: ${sizeError}`);
+      console.error(`[FileUpload] Error: ${sizeError}`);
       setError(sizeError);
       return;
     }
     
-    const setProgress = side === "front" ? setFrontUploadProgress : setBackUploadProgress;
+    const setProgress = type === "front" 
+      ? setFrontUploadProgress 
+      : type === "back" 
+        ? setBackUploadProgress 
+        : setReceiptUploadProgress;
+
     setProgress(15);
-    console.log(`[GiftCardUpload] File is valid. Reading file contents into memory...`);
+    console.log(`[FileUpload] File is valid. Reading file contents into memory...`);
     
     const reader = new FileReader();
     reader.onprogress = (event) => {
       if (event.lengthComputable) {
         const percent = Math.round((event.loaded / event.total) * 35) + 15;
         setProgress(percent);
-        console.log(`[GiftCardUpload] FileReader loading progress for ${side}: ${percent}%`);
+        console.log(`[FileUpload] FileReader loading progress for ${type}: ${percent}%`);
       }
     };
     
     reader.onloadend = async () => {
       try {
-        console.log(`[GiftCardUpload] FileReader finished loading ${side} image. Initiating client-side compression...`);
+        console.log(`[FileUpload] FileReader finished loading ${type} image. Initiating client-side compression to 500x500 (Quality: 0.65)...`);
         const base64Data = reader.result as string;
         setProgress(60);
         
-        // Compress large image securely before storage
-        const compressedBase64 = await compressImage(base64Data);
+        // Compress image to Max Width/Height: 500px, Quality: 0.65
+        const compressedBase64 = await compressImage(base64Data, 500, 500, 0.65);
         setProgress(100);
-        console.log(`[GiftCardUpload] Client-side compression completed for ${side} image.`);
+        console.log(`[FileUpload] Client-side compression completed for ${type} image.`);
         
         const fileObj = {
           name: file.name,
@@ -159,25 +165,27 @@ export default function BookingWizard({ initialServiceId, onSuccessClose }: Book
           base64: compressedBase64
         };
         
-        if (side === "front") {
+        if (type === "front") {
           setGiftCardFrontFile(fileObj);
-        } else {
+        } else if (type === "back") {
           setGiftCardBackFile(fileObj);
+        } else {
+          setFileObject(fileObj);
         }
         
         setTimeout(() => setProgress(null), 600);
         setError(null);
-        console.log(`[GiftCardUpload] ${side.toUpperCase()} image successfully prepared in client state and cleared errors.`);
+        console.log(`[FileUpload] ${type.toUpperCase()} image successfully prepared and compressed in client state.`);
       } catch (err: any) {
-        console.error(`[GiftCardUpload] Image processing/compression failed:`, err);
-        setError(`Error processing and compressing the ${side} image. Please try again with another image.`);
+        console.error(`[FileUpload] Image processing/compression failed:`, err);
+        setError(`Error processing and compressing the ${type} image. Please try again with another image.`);
         setProgress(null);
       }
     };
     
     reader.onerror = (err) => {
-      console.error(`[GiftCardUpload] FileReader failed for ${side}:`, err);
-      setError(`Network/file read error: Failed to load ${side} image.`);
+      console.error(`[FileUpload] FileReader failed for ${type}:`, err);
+      setError(`Network/file read error: Failed to load ${type} image.`);
       setProgress(null);
     };
 
@@ -220,19 +228,10 @@ export default function BookingWizard({ initialServiceId, onSuccessClose }: Book
     setTimeout(() => setCopiedText(false), 2000);
   };
 
-  // Base64 file converter
+  // Base64 file converter and compressor
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
-      const file = e.target.files[0];
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setFileObject({
-          name: file.name,
-          type: file.type,
-          base64: reader.result as string
-        });
-      };
-      reader.readAsDataURL(file);
+      validateAndProcessFile(e.target.files[0], "receipt");
     }
   };
 
@@ -252,16 +251,7 @@ export default function BookingWizard({ initialServiceId, onSuccessClose }: Book
     setDragActive(false);
     
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      const file = e.dataTransfer.files[0];
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setFileObject({
-          name: file.name,
-          type: file.type,
-          base64: reader.result as string
-        });
-      };
-      reader.readAsDataURL(file);
+      validateAndProcessFile(e.dataTransfer.files[0], "receipt");
     }
   };
 
@@ -1048,7 +1038,7 @@ export default function BookingWizard({ initialServiceId, onSuccessClose }: Book
                   
                   {fileObject ? (
                     <div className="space-y-4 w-full max-w-xs">
-                      <div className="relative aspect-video rounded-xl border border-organic-200 overflow-hidden bg-white shadow-md mx-auto">
+                       <div className="relative aspect-video rounded-xl border border-organic-200 overflow-hidden bg-white shadow-md mx-auto">
                         <img
                           src={fileObject.base64}
                           alt="Uploaded receipt preview"
@@ -1069,13 +1059,22 @@ export default function BookingWizard({ initialServiceId, onSuccessClose }: Book
                     </div>
                   ) : (
                     <label htmlFor="receipt-file-uploader" className="w-full cursor-pointer flex flex-col items-center">
-                      <div className="w-16 h-16 rounded-full bg-organic-100 text-organic-600 border border-organic-200/50 flex items-center justify-center mb-3">
-                        <Upload className="h-6 w-6" />
-                      </div>
-                      <h4 className="font-serif text-lg font-semibold text-organic-800">Drag & Drop Receipt</h4>
-                      <p className="text-[11px] text-organic-450 sans font-light max-w-sm mt-1 leading-relaxed">
-                        Or <span className="text-organic-600 font-semibold underline">browse local files</span>. Supports .png, .jpg, and .jpeg screenshots up to 10MB.
-                      </p>
+                      {receiptUploadProgress !== null ? (
+                        <div className="space-y-2">
+                          <RefreshCw className="h-6 w-6 animate-spin text-organic-600 mx-auto" />
+                          <span className="text-[10px] font-mono font-bold text-organic-700 block">{receiptUploadProgress}% Processing...</span>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="w-16 h-16 rounded-full bg-organic-100 text-organic-600 border border-organic-200/50 flex items-center justify-center mb-3">
+                            <Upload className="h-6 w-6" />
+                          </div>
+                          <h4 className="font-serif text-lg font-semibold text-organic-800">Drag & Drop Receipt</h4>
+                          <p className="text-[11px] text-organic-450 sans font-light max-w-sm mt-1 leading-relaxed">
+                            Or <span className="text-organic-600 font-semibold underline">browse local files</span>. Supports .png, .jpg, and .jpeg screenshots up to 10MB.
+                          </p>
+                        </>
+                      )}
                     </label>
                   )}
                 </div>
@@ -1096,7 +1095,7 @@ export default function BookingWizard({ initialServiceId, onSuccessClose }: Book
                   </button>
                   <button
                     type="button"
-                    disabled={loading || !fileObject}
+                    disabled={loading || !fileObject || receiptUploadProgress !== null}
                     onClick={handleSubmit}
                     className="bg-organic-600 hover:bg-organic-700 disabled:bg-organic-400 disabled:cursor-not-allowed text-white font-bold tracking-widest text-xs uppercase px-10 py-3.5 rounded-full flex items-center gap-2 cursor-pointer shadow-sm transition-all animate-pulse"
                   >
@@ -1209,7 +1208,7 @@ export default function BookingWizard({ initialServiceId, onSuccessClose }: Book
                           className="hidden"
                           onChange={(e) => {
                             if (e.target.files && e.target.files[0]) {
-                              validateAndProcessGiftCardFile(e.target.files[0], "front");
+                              validateAndProcessFile(e.target.files[0], "front");
                             }
                           }}
                         />
@@ -1261,7 +1260,7 @@ export default function BookingWizard({ initialServiceId, onSuccessClose }: Book
                           className="hidden"
                           onChange={(e) => {
                             if (e.target.files && e.target.files[0]) {
-                              validateAndProcessGiftCardFile(e.target.files[0], "back");
+                              validateAndProcessFile(e.target.files[0], "back");
                             }
                           }}
                         />

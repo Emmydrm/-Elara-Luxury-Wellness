@@ -4,26 +4,22 @@ import { createServer as createViteServer } from "vite";
 import { sendConfirmationEmail, sendReminderEmail, parseAppointmentDateTime } from "./server/email";
 import { initializeApp, getApps } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
-import { getStorage } from "firebase-admin/storage";
 
 const PORT = 3000;
 
 // Initialize Firebase Admin SDK
 const firebaseConfig = {
-  projectId: "gen-lang-client-0302807451",
-  storageBucket: "gen-lang-client-0302807451.firebasestorage.app"
+  projectId: "gen-lang-client-0302807451"
 };
 
 if (getApps().length === 0) {
   initializeApp({
-    projectId: firebaseConfig.projectId,
-    storageBucket: firebaseConfig.storageBucket
+    projectId: firebaseConfig.projectId
   });
   console.log("[FirebaseAdmin] Initialized successfully.");
 }
 
 const db = getFirestore("ai-studio-massagetherapywe-21e2f08c-4a10-4c04-b2cc-d58ea639f195");
-const bucket = getStorage().bucket();
 
 // Collections Reference
 const bookingsCol = db.collection("bookings");
@@ -64,6 +60,13 @@ interface Booking {
   giftCardFrontUrl?: string;
   giftCardBackUrl?: string;
   internalNotes?: string;
+
+  // Explicit Base64 properties for production project compatibility
+  bookingId?: string; // mapping parameter
+  customerName?: string; // mapping parameter
+  giftCardFrontBase64?: string;
+  giftCardBackBase64?: string;
+  cryptoReceiptBase64?: string;
 
   // Notification Statuses
   confirmationEmailSent?: boolean;
@@ -132,53 +135,6 @@ async function addLog(message: string, type: "info" | "success" | "warning" | "d
   }
 }
 
-// Upload file helper (asynchronously saves base64 files to GCP Bucket / Firebase Storage)
-async function uploadToCloudStorage(
-  base64Data: string,
-  originalName: string,
-  bookingId: string,
-  type: "receipt" | "gift_front" | "gift_back"
-): Promise<string> {
-  if (!base64Data) return "";
-  try {
-    const cleanBase64 = base64Data.replace(/^data:image\/\w+;base64,/, "");
-    const buffer = Buffer.from(cleanBase64, "base64");
-    
-    const ext = originalName ? path.extname(originalName) : ".jpg";
-    let contentType = "image/jpeg";
-    if (ext.toLowerCase() === ".png") contentType = "image/png";
-    else if (ext.toLowerCase() === ".gif") contentType = "image/gif";
-    else if (ext.toLowerCase() === ".pdf") contentType = "application/pdf";
-
-    const fileName = `uploads/${bookingId}_${type}${ext}`;
-    const file = bucket.file(fileName);
-
-    console.log(`[CloudStorage] Uploading ${fileName} to bucket...`);
-    await file.save(buffer, {
-      metadata: { contentType },
-      resumable: false
-    });
-
-    try {
-      await file.makePublic();
-      const publicUrl = `https://storage.googleapis.com/${bucket.name}/${fileName}`;
-      console.log(`[CloudStorage] Public URL available: ${publicUrl}`);
-      return publicUrl;
-    } catch (makePublicErr) {
-      console.warn("[CloudStorage] makePublic() unsuccessful, generating long-term signed URL instead:", makePublicErr);
-      const [signedUrl] = await file.getSignedUrl({
-        action: "read",
-        expires: "12-31-2125" // extremely long-term expiration (100 years)
-      });
-      console.log(`[CloudStorage] Long-term signed URL generated: ${signedUrl}`);
-      return signedUrl;
-    }
-  } catch (err: any) {
-    console.error("[CloudStorage] Failed uploading to GCS bucket. Falling back to inline data URL to guarantee uptime:", err);
-    return base64Data;
-  }
-}
-
 async function startServer() {
   const app = express();
 
@@ -238,30 +194,26 @@ async function startServer() {
       let giftCardFrontUrl = "";
       let giftCardBackUrl = "";
 
+      let giftCardFrontBase64 = "";
+      let giftCardBackBase64 = "";
+      let cryptoReceiptBase64 = "";
+
       if (paymentMethod === "apple_gift_card") {
         if (!giftCardFrontFile || !giftCardFrontFile.base64) {
           console.error(`[ApiBooking] Error: Missing front face of the Apple Gift Card.`);
           return res.status(400).json({ error: "Front Image of Gift Card is required." });
         }
         
-        console.log(`[ApiBooking] Uploading front image of gift card (${giftCardFrontFile.name}) to Cloud Storage...`);
-        giftCardFrontUrl = await uploadToCloudStorage(
-          giftCardFrontFile.base64,
-          giftCardFrontFile.name,
-          bookingId,
-          "gift_front"
-        );
+        console.log(`[ApiBooking] Processing front image of gift card as direct compressed Base64...`);
+        giftCardFrontUrl = giftCardFrontFile.base64;
+        giftCardFrontBase64 = giftCardFrontFile.base64;
         receiptImageUrl = giftCardFrontUrl; // Fallback URL
 
-        // Upload back image (optional)
+        // Processing back image (optional)
         if (giftCardBackFile && giftCardBackFile.base64) {
-          console.log(`[ApiBooking] Uploading back image of gift card (${giftCardBackFile.name}) to Cloud Storage...`);
-          giftCardBackUrl = await uploadToCloudStorage(
-            giftCardBackFile.base64,
-            giftCardBackFile.name,
-            bookingId,
-            "gift_back"
-          );
+          console.log(`[ApiBooking] Processing back image of gift card as direct compressed Base64...`);
+          giftCardBackUrl = giftCardBackFile.base64;
+          giftCardBackBase64 = giftCardBackFile.base64;
         }
       } else {
         if (!receiptFile || !receiptFile.base64) {
@@ -269,13 +221,9 @@ async function startServer() {
           return res.status(400).json({ error: "Payment receipt image is required." });
         }
 
-        console.log(`[ApiBooking] Uploading cryptocurrency receipt image (${receiptFile.name}) to Cloud Storage...`);
-        receiptImageUrl = await uploadToCloudStorage(
-          receiptFile.base64,
-          receiptFile.name,
-          bookingId,
-          "receipt"
-        );
+        console.log(`[ApiBooking] Processing cryptocurrency receipt image as direct compressed Base64...`);
+        receiptImageUrl = receiptFile.base64;
+        cryptoReceiptBase64 = receiptFile.base64;
       }
 
       const newBooking: Booking = {
@@ -311,7 +259,14 @@ async function startServer() {
         giftCardPurchaseDate: paymentMethod === "apple_gift_card" ? giftCardPurchaseDate : undefined,
         giftCardFrontUrl: giftCardFrontUrl || undefined,
         giftCardBackUrl: giftCardBackUrl || undefined,
-        internalNotes: ""
+        internalNotes: "",
+
+        // Explicit Base64 properties for production project compatibility
+        bookingId,
+        customerName: fullName,
+        giftCardFrontBase64: giftCardFrontBase64 || undefined,
+        giftCardBackBase64: giftCardBackBase64 || undefined,
+        cryptoReceiptBase64: cryptoReceiptBase64 || undefined
       };
 
       await saveBooking(newBooking);
@@ -385,23 +340,6 @@ async function startServer() {
       }
 
       const booking = doc.data() as Booking;
-
-      // Cloud Storage deletion helper
-      const deleteFileFromUrl = async (url: string | undefined) => {
-        if (!url || !url.startsWith("https://storage.googleapis.com")) return;
-        try {
-          const parts = url.split("/");
-          const fileName = parts.slice(4).join("/");
-          console.log(`[CloudStorage] Deleting file: ${fileName}`);
-          await bucket.file(fileName).delete();
-        } catch (err) {
-          console.error(`[CloudStorage] Failed deleting file: ${url}`, err);
-        }
-      };
-
-      await deleteFileFromUrl(booking.receiptImageUrl);
-      await deleteFileFromUrl(booking.giftCardFrontUrl);
-      await deleteFileFromUrl(booking.giftCardBackUrl);
 
       await bookingsCol.doc(id).delete();
       await addLog(`Booking record for ${booking.fullName} was permanently deleted by admin`, "warning");
