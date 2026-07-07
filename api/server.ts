@@ -3,11 +3,6 @@ import path from "path";
 import { sendConfirmationEmail, sendReminderEmail, parseAppointmentDateTime } from "./email";
 import { initializeApp, getApps } from "firebase/app";
 import { initializeFirestore, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, query, orderBy, limit } from "firebase/firestore";
-
-// Load Firebase Client Configuration
-const firebaseConfig = JSON.parse(
-  fs.readFileSync(path.join(process.cwd(), "firebase-applet-config.json"), "utf8")
-);
 const firebaseConfig = {
   projectId: "gen-lang-client-0302807451",
   appId: "1:239816819705:web:670101797e0d5ac4c3f328",
