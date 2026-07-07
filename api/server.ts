@@ -2,7 +2,7 @@ import express from "express";
 import path from "path";
 import fs from "fs";
 import { createServer as createViteServer } from "vite";
-import { sendConfirmationEmail, sendReminderEmail, parseAppointmentDateTime } from "./server/email";
+import { sendConfirmationEmail, sendReminderEmail, parseAppointmentDateTime } from "../server/email.js";
 import { initializeApp, getApps } from "firebase/app";
 import { initializeFirestore, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, query, orderBy, limit } from "firebase/firestore";
 
@@ -10,7 +10,15 @@ import { initializeFirestore, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc
 const firebaseConfig = JSON.parse(
   fs.readFileSync(path.join(process.cwd(), "firebase-applet-config.json"), "utf8")
 );
-
+const firebaseConfig = {
+  projectId: "gen-lang-client-0302807451",
+  appId: "1:239816819705:web:670101797e0d5ac4c3f328",
+  apiKey: "AIzaSyCJTzsjzMTKe0ywb-BgcLkHz60Mi1lORog",
+  authDomain: "gen-lang-client-0302807451.firebaseapp.com",
+  firestoreDatabaseId: "ai-studio-massagetherapywe-21e2f08c-4a10-4c04-b2cc-d58ea639f195",
+  storageBucket: "gen-lang-client-0302807451.appspot.com",
+  messagingSenderId: "239816819705"
+};
 // Initialize Firebase Client SDK
 const firebaseApp = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
 const db = initializeFirestore(firebaseApp, {
