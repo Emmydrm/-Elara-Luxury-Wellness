@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import Header from "./components/Header";
 import Footer from "./components/Footer";
@@ -9,12 +9,39 @@ import HowItWorksView from "./components/HowItWorksView";
 import ContactView from "./components/ContactView";
 import BookingWizard from "./components/BookingWizard";
 import AdminPortal from "./components/AdminPortal";
+import BookingLookup from "./components/BookingLookup";
+import UserDashboard from "./components/UserDashboard";
 import { X } from "lucide-react";
 
 export default function App() {
   const [currentTab, setCurrentTab] = useState<string>("home");
   const [isBookingOpen, setIsBookingOpen] = useState(false);
   const [selectedServiceId, setSelectedServiceId] = useState<string | undefined>(undefined);
+  const [userBooking, setUserBooking] = useState<any | null>(null);
+
+  // Restore authenticated client portal session if stored in localStorage
+  useEffect(() => {
+    const savedEmail = localStorage.getItem("elara_user_email");
+    const savedBookingId = localStorage.getItem("elara_user_booking_id");
+    if (savedEmail && savedBookingId) {
+      console.log(`[App] Client session credentials detected in localStorage. Loading active booking record...`);
+      import("./firebase").then(async ({ db }) => {
+        const { doc, getDoc } = await import("firebase/firestore");
+        try {
+          const docSnap = await getDoc(doc(db, "bookings", savedBookingId));
+          if (docSnap.exists()) {
+            const data = docSnap.data();
+            if ((data.email || "").trim().toLowerCase() === savedEmail.trim().toLowerCase()) {
+              console.log(`[App] Session verified successfully. Restoring booking ${savedBookingId}`);
+              setUserBooking(data);
+            }
+          }
+        } catch (err) {
+          console.error("[App] Failed to auto-restore client booking session from Firestore:", err);
+        }
+      });
+    }
+  }, []);
 
   const handleBookClick = (serviceId?: string) => {
     setSelectedServiceId(serviceId);
@@ -50,6 +77,23 @@ export default function App() {
         return <HowItWorksView onBookClick={() => handleBookClick()} />;
       case "contact":
         return <ContactView />;
+      case "dashboard":
+        return userBooking ? (
+          <UserDashboard
+            initialBookingData={userBooking}
+            onSignOut={() => {
+              localStorage.removeItem("elara_user_email");
+              localStorage.removeItem("elara_user_booking_id");
+              setUserBooking(null);
+            }}
+          />
+        ) : (
+          <BookingLookup
+            onLoginSuccess={(bookingData) => {
+              setUserBooking(bookingData);
+            }}
+          />
+        );
       case "admin":
         return <AdminPortal />;
       default:

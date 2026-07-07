@@ -83,6 +83,17 @@ export default function Footer({ setCurrentTab, onBookClick }: FooterProps) {
               </li>
               <li>
                 <button
+                  onClick={() => {
+                    setCurrentTab("dashboard");
+                    window.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                  className="text-organic-300 hover:text-white transition-colors"
+                >
+                  My Booking Portal
+                </button>
+              </li>
+              <li>
+                <button
                   onClick={onBookClick}
                   className="text-organic-350 font-medium hover:text-white transition-colors flex items-center gap-1"
                 >

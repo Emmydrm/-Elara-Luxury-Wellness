@@ -4,7 +4,7 @@ import fs from "fs";
 import { createServer as createViteServer } from "vite";
 import { sendConfirmationEmail, sendReminderEmail, parseAppointmentDateTime } from "./server/email";
 import { initializeApp, getApps } from "firebase/app";
-import { initializeFirestore, doc, getDoc, getDocs, setDoc, deleteDoc, collection, query, orderBy, limit } from "firebase/firestore";
+import { initializeFirestore, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, query, orderBy, limit } from "firebase/firestore";
 
 const PORT = 3000;
 
@@ -65,6 +65,13 @@ interface Booking {
   // Notification Statuses
   confirmationEmailSent?: boolean;
   reminderEmailSent?: boolean;
+
+  // Real-time communication and scheduling updates
+  assignedTherapist?: string;
+  customerNotes?: string;
+  customerDeskMessage?: string;
+  lastUpdated?: string;
+  updatedAt?: string;
 }
 
 interface AdminLog {
@@ -327,7 +334,14 @@ async function startServer() {
 
   app.patch("/api/admin/bookings/:id", requireAdmin, async (req, res) => {
     const { id } = req.params;
-    const { status, internalNotes } = req.body;
+    const { 
+      status, 
+      internalNotes, 
+      assignedTherapist, 
+      appointmentDate, 
+      appointmentTime, 
+      customerNotes 
+    } = req.body;
 
     const validStatuses = [
       "Pending", "Payment Under Review", "Approved", "Scheduled", "Completed", "Rejected",
@@ -338,16 +352,18 @@ async function startServer() {
     }
 
     try {
-      const docSnap = await getDoc(doc(db, "bookings", id));
+      const docRef = doc(db, "bookings", id);
+      const docSnap = await getDoc(docRef);
       if (!docSnap.exists()) {
         return res.status(404).json({ error: "Booking not found" });
       }
 
       const booking = docSnap.data() as Booking;
+      const updateData: Partial<Booking> = {};
 
       if (status) {
         const oldStatus = booking.bookingStatus;
-        booking.bookingStatus = status as any;
+        updateData.bookingStatus = status as any;
         await addLog(
           `Booking for ${booking.fullName} status updated from ${oldStatus} to ${status}`,
           status === "Approved" || status === "Completed" ? "success" : status === "Rejected" ? "danger" : "warning"
@@ -355,14 +371,48 @@ async function startServer() {
       }
 
       if (internalNotes !== undefined) {
-        booking.internalNotes = internalNotes;
+        updateData.internalNotes = internalNotes;
         await addLog(`Internal notes updated for Booking ID: ${id}`);
       }
 
-      await setDoc(doc(db, "bookings", id), booking);
-      res.json({ success: true, booking });
+      if (assignedTherapist !== undefined) {
+        updateData.assignedTherapist = assignedTherapist;
+        updateData.therapist = assignedTherapist; // support both legacy and new therapist key
+        await addLog(`Assigned therapist for Booking ID: ${id} updated to ${assignedTherapist}`);
+      }
+
+      if (appointmentDate !== undefined) {
+        updateData.appointmentDate = appointmentDate;
+        await addLog(`Appointment date for Booking ID: ${id} updated to ${appointmentDate}`);
+      }
+
+      if (appointmentTime !== undefined) {
+        updateData.appointmentTime = appointmentTime;
+        await addLog(`Appointment time for Booking ID: ${id} updated to ${appointmentTime}`);
+      }
+
+      if (customerNotes !== undefined) {
+        updateData.customerNotes = customerNotes;
+        updateData.customerDeskMessage = customerNotes; // Keep customerNotes and customerDeskMessage in sync
+        await addLog(`Customer correspondence updated for Booking ID: ${id}`);
+      }
+
+      // Track administrative update stamp (supporting both lastUpdated and updatedAt)
+      const now = new Date().toISOString();
+      updateData.lastUpdated = now;
+      updateData.updatedAt = now;
+
+      const docPath = `bookings/${id}`;
+      console.log(`[Firestore Write Initiated] Path: ${docPath}, Document ID: ${id}, Payload:`, JSON.stringify(updateData, null, 2));
+
+      await updateDoc(docRef, updateData);
+
+      console.log(`[Firestore Write Success] Successfully updated document at path: ${docPath}, ID: ${id}`);
+
+      const updatedBooking = { ...booking, ...updateData };
+      res.json({ success: true, booking: updatedBooking });
     } catch (err: any) {
-      console.error("Admin update error:", err);
+      console.error("[Firestore Write Error] Admin update exception:", err);
       res.status(500).json({ error: err.message || "Failed to update booking" });
     }
   });

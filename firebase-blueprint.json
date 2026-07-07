@@ -1,0 +1,219 @@
+{
+  "entities": {
+    "Booking": {
+      "title": "Booking",
+      "description": "Represents a luxury massage booking record.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the booking."
+        },
+        "bookingId": {
+          "type": "string",
+          "description": "Customer-facing unique booking identifier."
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Full name of the client."
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Alias for client full name."
+        },
+        "email": {
+          "type": "string",
+          "description": "Client email address."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Client contact phone number."
+        },
+        "country": {
+          "type": "string",
+          "description": "Country of residence or booking."
+        },
+        "city": {
+          "type": "string",
+          "description": "City of residence or booking."
+        },
+        "serviceSelected": {
+          "type": "string",
+          "description": "The therapy or wellness service selected."
+        },
+        "appointmentDate": {
+          "type": "string",
+          "description": "Selected appointment date (YYYY-MM-DD)."
+        },
+        "appointmentTime": {
+          "type": "string",
+          "description": "Selected appointment time."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["apple_gift_card", "crypto"],
+          "description": "The selected payment option."
+        },
+        "receiptImageUrl": {
+          "type": "string",
+          "description": "URL or Base64 representation of the cryptocurrency receipt or gift card front."
+        },
+        "bookingStatus": {
+          "type": "string",
+          "enum": [
+            "Pending",
+            "Payment Under Review",
+            "Approved",
+            "Scheduled",
+            "Completed",
+            "Rejected",
+            "Pending Verification",
+            "Under Review",
+            "Additional Information Required"
+          ],
+          "description": "The current lifecycle state of the booking."
+        },
+        "submissionDate": {
+          "type": "string",
+          "description": "Timestamp when the booking was submitted."
+        },
+        "therapist": {
+          "type": "string",
+          "description": "Preferred therapist requested by user."
+        },
+        "assignedTherapist": {
+          "type": "string",
+          "description": "The professional therapist assigned by admin."
+        },
+        "treatmentStyle": {
+          "type": "string",
+          "description": "Preferred treatment style details."
+        },
+        "pressureLevel": {
+          "type": "string",
+          "description": "Preferred massage pressure level."
+        },
+        "areasOfAttention": {
+          "type": "string",
+          "description": "Specified anatomical areas for attention."
+        },
+        "medicalConsiderations": {
+          "type": "string",
+          "description": "Specified physical/medical notes."
+        },
+        "additionalInstructions": {
+          "type": "string",
+          "description": "Client additional written instructions."
+        },
+        "customizationOptions": {
+          "type": "array",
+          "description": "Selected luxury customization add-ons."
+        },
+        "giftCardValue": {
+          "type": "number",
+          "description": "Submitted value of the Apple Gift Card."
+        },
+        "giftCardCurrency": {
+          "type": "string",
+          "description": "Currency of the Apple Gift Card."
+        },
+        "giftCardType": {
+          "type": "string",
+          "description": "Physical or Digital Apple Gift Card classification."
+        },
+        "giftCardPurchaseDate": {
+          "type": "string",
+          "description": "Purchase date of the Apple Gift Card."
+        },
+        "giftCardFrontUrl": {
+          "type": "string",
+          "description": "Front face image string or URL."
+        },
+        "giftCardBackUrl": {
+          "type": "string",
+          "description": "Back face image string or URL."
+        },
+        "internalNotes": {
+          "type": "string",
+          "description": "Administrative notes (hidden from customers)."
+        },
+        "customerNotes": {
+          "type": "string",
+          "description": "Real-time communication thread/notes from the admin team to the customer."
+        },
+        "lastUpdated": {
+          "type": "string",
+          "description": "Timestamp when the document was last updated."
+        },
+        "giftCardFrontBase64": {
+          "type": "string",
+          "description": "Front card image Base64 string."
+        },
+        "giftCardBackBase64": {
+          "type": "string",
+          "description": "Back card image Base64 string."
+        },
+        "cryptoReceiptBase64": {
+          "type": "string",
+          "description": "Crypto transaction image Base64 string."
+        },
+        "confirmationEmailSent": {
+          "type": "boolean",
+          "description": "Flag indicating if the confirmation email was successfully sent."
+        },
+        "reminderEmailSent": {
+          "type": "boolean",
+          "description": "Flag indicating if the 24-hour reminder email was successfully sent."
+        }
+      },
+      "required": [
+        "id",
+        "bookingId",
+        "fullName",
+        "email",
+        "phone",
+        "country",
+        "city",
+        "serviceSelected",
+        "appointmentDate",
+        "appointmentTime",
+        "paymentMethod"
+      ]
+    },
+    "AdminLog": {
+      "title": "AdminLog",
+      "description": "Administrative system activities and audit logs.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier of the log."
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "Timestamp of the activity (ISO-8601)."
+        },
+        "message": {
+          "type": "string",
+          "description": "Descriptive message of the administrative action."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["info", "success", "warning", "danger"],
+          "description": "The category classification of the activity log."
+        }
+      },
+      "required": ["id", "timestamp", "message", "type"]
+    }
+  },
+  "firestore": {
+    "/bookings/{bookingId}": {
+      "schema": "Booking",
+      "description": "Saves luxury wellness appointments and billing documents."
+    },
+    "/logs/{logId}": {
+      "schema": "AdminLog",
+      "description": "Saves secure admin activities and system triggers."
+    }
+  }
+}

@@ -15,6 +15,7 @@ export default function Header({ currentTab, setCurrentTab, onBookClick }: Heade
     { id: "home", label: "Home" },
     { id: "services", label: "Services" },
     { id: "how-it-works", label: "How It Works" },
+    { id: "dashboard", label: "My Booking" },
     { id: "about", label: "About" },
     { id: "contact", label: "Contact" },
   ];

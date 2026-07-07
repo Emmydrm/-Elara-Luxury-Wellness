@@ -166,11 +166,64 @@ export default function AdminPortal() {
     }
   };
 
+  // Multi-field update editor states
+  const [editStatus, setEditStatus] = useState("");
+  const [editTherapist, setEditTherapist] = useState("");
+  const [editDate, setEditDate] = useState("");
+  const [editTime, setEditTime] = useState("");
+  const [editCustomerNotes, setEditCustomerNotes] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+
+  const handleSaveChanges = async () => {
+    if (!selectedBooking) return;
+    setIsSaving(true);
+    addLog(`Saving administrative updates for Booking ${selectedBooking.id}...`);
+    try {
+      const response = await fetch(`/api/admin/bookings/${selectedBooking.id}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          status: editStatus,
+          assignedTherapist: editTherapist,
+          appointmentDate: editDate,
+          appointmentTime: editTime,
+          customerNotes: editCustomerNotes
+        })
+      });
+      const data = await response.json();
+      if (response.ok && data.success) {
+        // Update local list
+        setBookings(prev => prev.map(b => b.id === selectedBooking.id ? data.booking : b));
+        setSelectedBooking(data.booking);
+        addLog(`SUCCESS: Updated scheduling, therapist, and desk correspondence for Booking ${selectedBooking.id}`);
+      } else {
+        throw new Error(data.error || "Update failed");
+      }
+    } catch (err: any) {
+      addLog(`UPDATE ERROR: ${err.message}`);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   useEffect(() => {
     if (selectedBooking) {
       setInternalNotesText(selectedBooking.internalNotes || "");
+      setEditStatus(selectedBooking.bookingStatus || "Pending");
+      setEditTherapist(selectedBooking.assignedTherapist || selectedBooking.therapist || "No Preference");
+      setEditDate(selectedBooking.appointmentDate || "");
+      setEditTime(selectedBooking.appointmentTime || "");
+      setEditCustomerNotes(selectedBooking.customerDeskMessage || selectedBooking.customerNotes || "");
     } else {
       setInternalNotesText("");
+      setEditStatus("");
+      setEditTherapist("");
+      setEditDate("");
+      setEditTime("");
+      setEditCustomerNotes("");
     }
   }, [selectedBooking]);
 
@@ -1469,44 +1522,112 @@ export default function AdminPortal() {
                           </p>
                         </div>
                       )}
-                    </div>
+                        {/* Unified Somatic Settings & Status Management Panel */}
+                    <div className="pt-4 border-t border-organic-100 space-y-4">
+                      <span className="text-[10px] font-mono uppercase text-organic-400 tracking-wider block font-bold">
+                        Somatic Settings & Status Management
+                      </span>
+                      
+                      <div className="bg-[#FBFBFA] p-4 rounded-xl border border-organic-200/60 space-y-3.5 text-xs">
+                        {/* Status Dropdown */}
+                        <div>
+                          <label className="block text-[10px] font-mono uppercase tracking-wider text-organic-500 mb-1">
+                            Booking / Verification Status
+                          </label>
+                          <select
+                            value={editStatus}
+                            onChange={(e) => setEditStatus(e.target.value)}
+                            className="w-full bg-white border border-organic-200 rounded-lg p-2 text-xs font-serif text-organic-850 focus:outline-none focus:border-organic-600"
+                            id="admin-edit-status"
+                          >
+                            <option value="Pending">Pending</option>
+                            <option value="Pending Verification">Pending Verification</option>
+                            <option value="Payment Under Review">Payment Under Review</option>
+                            <option value="Under Review">Under Review</option>
+                            <option value="Additional Information Required">Additional Information Required</option>
+                            <option value="Approved">Approved</option>
+                            <option value="Scheduled">Scheduled</option>
+                            <option value="Completed">Completed</option>
+                            <option value="Rejected">Rejected</option>
+                          </select>
+                        </div>
 
-                    {/* Inline actions inside details side view */}
-                    <div className="pt-4 border-t border-organic-100 space-y-2">
-                      <span className="text-[10px] font-mono uppercase text-organic-400 tracking-wider block font-bold">Verification Actions</span>
-                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        {/* Assigned Therapist */}
+                        <div>
+                          <label className="block text-[10px] font-mono uppercase tracking-wider text-organic-500 mb-1">
+                            Assigned Therapist
+                          </label>
+                          <select
+                            value={editTherapist}
+                            onChange={(e) => setEditTherapist(e.target.value)}
+                            className="w-full bg-white border border-organic-200 rounded-lg p-2 text-xs text-organic-850 focus:outline-none focus:border-organic-600"
+                            id="admin-edit-therapist"
+                          >
+                            <option value="No Preference">No Preference</option>
+                            <option value="Elena">Elena</option>
+                            <option value="Marcus">Marcus</option>
+                            <option value="Sophia">Sophia</option>
+                            <option value="Julian">Julian</option>
+                            <option value="Aidan">Aidan</option>
+                            <option value="Elena (Owner)">Elena (Owner)</option>
+                          </select>
+                        </div>
+
+                        {/* Date and Time row */}
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="block text-[10px] font-mono uppercase tracking-wider text-organic-500 mb-1">
+                              Appointment Date
+                            </label>
+                            <input
+                              type="date"
+                              value={editDate}
+                              onChange={(e) => setEditDate(e.target.value)}
+                              className="w-full bg-white border border-organic-200 rounded-lg p-1.5 text-xs text-organic-850 focus:outline-none focus:border-organic-600"
+                              id="admin-edit-date"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] font-mono uppercase tracking-wider text-organic-500 mb-1">
+                              Appointment Time
+                            </label>
+                            <input
+                              type="text"
+                              value={editTime}
+                              onChange={(e) => setEditTime(e.target.value)}
+                              className="w-full bg-white border border-organic-200 rounded-lg p-1.5 text-xs text-organic-850 focus:outline-none focus:border-organic-600 font-mono"
+                              placeholder="e.g. 02:00 PM"
+                              id="admin-edit-time"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Customer Correspondence Notes */}
+                        <div>
+                          <label className="block text-[10px] font-mono uppercase tracking-wider text-organic-500 mb-1">
+                            Customer Desk Message
+                          </label>
+                          <textarea
+                            value={editCustomerNotes}
+                            onChange={(e) => setEditCustomerNotes(e.target.value)}
+                            className="w-full bg-white border border-organic-200 rounded-lg p-2 text-xs text-organic-850 focus:outline-none focus:border-organic-600"
+                            rows={3}
+                            placeholder="Type a message or dynamic instructions that will appear instantly on the user's dashboard..."
+                            id="admin-edit-customernotes"
+                          />
+                        </div>
+
                         <button
-                          onClick={() => handleUpdateStatus(selectedBooking.id, "Under Review")}
-                          disabled={selectedBooking.bookingStatus === "Under Review" || selectedBooking.bookingStatus === "Payment Under Review"}
-                          className="bg-purple-600 hover:bg-purple-700 disabled:bg-organic-200 disabled:text-organic-400 disabled:cursor-not-allowed text-white text-[10px] font-bold py-2 rounded-lg uppercase tracking-wider transition-all cursor-pointer text-center"
+                          type="button"
+                          onClick={handleSaveChanges}
+                          disabled={isSaving}
+                          className="w-full bg-organic-800 hover:bg-organic-900 disabled:opacity-50 text-white font-bold tracking-wider text-[10px] uppercase py-2.5 rounded-lg transition-all cursor-pointer mt-1"
+                          id="admin-save-settings-btn"
                         >
-                          Under Review
-                        </button>
-                        <button
-                          onClick={() => handleUpdateStatus(selectedBooking.id, "Additional Information Required")}
-                          disabled={selectedBooking.bookingStatus === "Additional Information Required"}
-                          className="bg-amber-600 hover:bg-amber-700 disabled:bg-organic-200 disabled:text-organic-400 disabled:cursor-not-allowed text-white text-[10px] font-bold py-2 rounded-lg uppercase tracking-wider transition-all cursor-pointer text-center"
-                        >
-                          Request Upload
+                          {isSaving ? "Saving Updates..." : "Save Settings & Sync"}
                         </button>
                       </div>
-                      <div className="grid grid-cols-2 gap-2 text-xs pt-1">
-                        <button
-                          onClick={() => handleUpdateStatus(selectedBooking.id, "Approved")}
-                          disabled={selectedBooking.bookingStatus === "Approved"}
-                          className="bg-green-650 hover:bg-green-700 disabled:bg-organic-200 disabled:text-organic-400 disabled:cursor-not-allowed text-white text-[10px] font-bold py-2.5 rounded-lg uppercase tracking-wider transition-all cursor-pointer text-center"
-                        >
-                          Approve
-                        </button>
-                        <button
-                          onClick={() => handleUpdateStatus(selectedBooking.id, "Rejected")}
-                          disabled={selectedBooking.bookingStatus === "Rejected"}
-                          className="bg-red-600 hover:bg-red-700 disabled:bg-organic-200 disabled:text-organic-400 disabled:cursor-not-allowed text-white text-[10px] font-bold py-2.5 rounded-lg uppercase tracking-wider transition-all cursor-pointer text-center"
-                        >
-                          Reject
-                        </button>
-                      </div>
-                    </div>
+                    </div>                  </div>
                   </motion.div>
                 ) : (
                   <div className="bg-organic-100/50 border border-organic-200 rounded-3xl p-8 text-center text-organic-450 text-xs font-light space-y-2">

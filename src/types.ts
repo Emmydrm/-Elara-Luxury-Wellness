@@ -44,6 +44,13 @@ export interface Booking {
   giftCardFrontUrl?: string;
   giftCardBackUrl?: string;
   internalNotes?: string;
+
+  // Real-time communication and scheduling updates
+  assignedTherapist?: string;
+  customerNotes?: string;
+  customerDeskMessage?: string;
+  lastUpdated?: string;
+  updatedAt?: string;
 }
 
 export interface AdminLog {
