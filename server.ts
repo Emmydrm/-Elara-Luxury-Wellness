@@ -1,36 +1,33 @@
 import express from "express";
 import path from "path";
-import fs from "fs";
 import { createServer as createViteServer } from "vite";
 import { sendConfirmationEmail, sendReminderEmail, parseAppointmentDateTime } from "./server/email";
+import { initializeApp, getApps } from "firebase-admin/app";
+import { getFirestore } from "firebase-admin/firestore";
+import { getStorage } from "firebase-admin/storage";
 
 const PORT = 3000;
-const DATA_DIR = path.join(process.cwd(), "data");
-const UPLOADS_DIR = path.join(DATA_DIR, "uploads", "receipts");
-const PAYMENT_STORAGE_DIR = path.join(process.cwd(), "payment-storage");
-const APPLE_GIFT_CARDS_DIR = path.join(PAYMENT_STORAGE_DIR, "apple-gift-cards");
-const BOOKINGS_FILE = path.join(DATA_DIR, "bookings.json");
-const LOGS_FILE = path.join(DATA_DIR, "logs.json");
 
-// Initialize storage directories
-if (!fs.existsSync(DATA_DIR)) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
+// Initialize Firebase Admin SDK
+const firebaseConfig = {
+  projectId: "gen-lang-client-0302807451",
+  storageBucket: "gen-lang-client-0302807451.firebasestorage.app"
+};
+
+if (getApps().length === 0) {
+  initializeApp({
+    projectId: firebaseConfig.projectId,
+    storageBucket: firebaseConfig.storageBucket
+  });
+  console.log("[FirebaseAdmin] Initialized successfully.");
 }
-if (!fs.existsSync(UPLOADS_DIR)) {
-  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
-}
-if (!fs.existsSync(PAYMENT_STORAGE_DIR)) {
-  fs.mkdirSync(PAYMENT_STORAGE_DIR, { recursive: true });
-}
-if (!fs.existsSync(APPLE_GIFT_CARDS_DIR)) {
-  fs.mkdirSync(APPLE_GIFT_CARDS_DIR, { recursive: true });
-}
-if (!fs.existsSync(BOOKINGS_FILE)) {
-  fs.writeFileSync(BOOKINGS_FILE, JSON.stringify([], null, 2), "utf8");
-}
-if (!fs.existsSync(LOGS_FILE)) {
-  fs.writeFileSync(LOGS_FILE, JSON.stringify([], null, 2), "utf8");
-}
+
+const db = getFirestore("ai-studio-massagetherapywe-21e2f08c-4a10-4c04-b2cc-d58ea639f195");
+const bucket = getStorage().bucket();
+
+// Collections Reference
+const bookingsCol = db.collection("bookings");
+const logsCol = db.collection("logs");
 
 // Interfaces
 interface Booking {
@@ -80,39 +77,106 @@ interface AdminLog {
   type: "info" | "success" | "warning" | "danger";
 }
 
-// Helper functions for Database
-function getBookings(): Booking[] {
+// Cloud Database Helper Functions (Asynchronous, no local files)
+async function getBookings(): Promise<Booking[]> {
   try {
-    const data = fs.readFileSync(BOOKINGS_FILE, "utf8");
-    return JSON.parse(data);
+    const snapshot = await bookingsCol.orderBy("submissionDate", "desc").get();
+    const bookings: Booking[] = [];
+    snapshot.forEach(doc => {
+      bookings.push(doc.data() as Booking);
+    });
+    return bookings;
   } catch (err) {
+    console.error("[Firestore] Error fetching bookings:", err);
     return [];
   }
 }
 
-function saveBookings(bookings: Booking[]): void {
-  fs.writeFileSync(BOOKINGS_FILE, JSON.stringify(bookings, null, 2), "utf8");
+async function saveBooking(booking: Booking): Promise<void> {
+  try {
+    await bookingsCol.doc(booking.id).set(booking);
+    console.log(`[Firestore] Saved booking record for ${booking.id}`);
+  } catch (err) {
+    console.error(`[Firestore] Error saving booking record for ${booking.id}:`, err);
+    throw err;
+  }
 }
 
-function getLogs(): AdminLog[] {
+async function getLogs(): Promise<AdminLog[]> {
   try {
-    const data = fs.readFileSync(LOGS_FILE, "utf8");
-    return JSON.parse(data);
+    const snapshot = await logsCol.orderBy("timestamp", "desc").limit(100).get();
+    const logs: AdminLog[] = [];
+    snapshot.forEach(doc => {
+      logs.push(doc.data() as AdminLog);
+    });
+    return logs;
   } catch (err) {
+    console.error("[Firestore] Error fetching logs:", err);
     return [];
   }
 }
 
-function addLog(message: string, type: "info" | "success" | "warning" | "danger" = "info"): void {
-  const logs = getLogs();
-  const newLog: AdminLog = {
-    id: `log_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`,
-    timestamp: new Date().toISOString(),
-    message,
-    type,
-  };
-  logs.unshift(newLog); // Newest first
-  fs.writeFileSync(LOGS_FILE, JSON.stringify(logs.slice(0, 100), null, 2), "utf8"); // Keep last 100 logs
+async function addLog(message: string, type: "info" | "success" | "warning" | "danger" = "info"): Promise<void> {
+  try {
+    const logId = `log_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`;
+    const newLog: AdminLog = {
+      id: logId,
+      timestamp: new Date().toISOString(),
+      message,
+      type,
+    };
+    await logsCol.doc(logId).set(newLog);
+    console.log(`[FirestoreLog] Log saved: [${type.toUpperCase()}] ${message}`);
+  } catch (err) {
+    console.error("[FirestoreLog] Error adding log:", err);
+  }
+}
+
+// Upload file helper (asynchronously saves base64 files to GCP Bucket / Firebase Storage)
+async function uploadToCloudStorage(
+  base64Data: string,
+  originalName: string,
+  bookingId: string,
+  type: "receipt" | "gift_front" | "gift_back"
+): Promise<string> {
+  if (!base64Data) return "";
+  try {
+    const cleanBase64 = base64Data.replace(/^data:image\/\w+;base64,/, "");
+    const buffer = Buffer.from(cleanBase64, "base64");
+    
+    const ext = originalName ? path.extname(originalName) : ".jpg";
+    let contentType = "image/jpeg";
+    if (ext.toLowerCase() === ".png") contentType = "image/png";
+    else if (ext.toLowerCase() === ".gif") contentType = "image/gif";
+    else if (ext.toLowerCase() === ".pdf") contentType = "application/pdf";
+
+    const fileName = `uploads/${bookingId}_${type}${ext}`;
+    const file = bucket.file(fileName);
+
+    console.log(`[CloudStorage] Uploading ${fileName} to bucket...`);
+    await file.save(buffer, {
+      metadata: { contentType },
+      resumable: false
+    });
+
+    try {
+      await file.makePublic();
+      const publicUrl = `https://storage.googleapis.com/${bucket.name}/${fileName}`;
+      console.log(`[CloudStorage] Public URL available: ${publicUrl}`);
+      return publicUrl;
+    } catch (makePublicErr) {
+      console.warn("[CloudStorage] makePublic() unsuccessful, generating long-term signed URL instead:", makePublicErr);
+      const [signedUrl] = await file.getSignedUrl({
+        action: "read",
+        expires: "12-31-2125" // extremely long-term expiration (100 years)
+      });
+      console.log(`[CloudStorage] Long-term signed URL generated: ${signedUrl}`);
+      return signedUrl;
+    }
+  } catch (err: any) {
+    console.error("[CloudStorage] Failed uploading to GCS bucket. Falling back to inline data URL to guarantee uptime:", err);
+    return base64Data;
+  }
 }
 
 async function startServer() {
@@ -122,17 +186,13 @@ async function startServer() {
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
 
-  // Static route to serve uploaded receipts
-  app.use("/uploads/receipts", express.static(UPLOADS_DIR));
-  app.use("/payment-storage", express.static(PAYMENT_STORAGE_DIR));
-
   // Health check endpoint
   app.get("/api/health", (req, res) => {
     res.json({ status: "ok", time: new Date().toISOString() });
   });
 
   // Create booking request (Public)
-  app.post("/api/bookings", (req, res) => {
+  app.post("/api/bookings", async (req, res) => {
     try {
       const {
         fullName,
@@ -174,29 +234,6 @@ async function startServer() {
       const bookingId = `book_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
       console.log(`[ApiBooking] Processing new booking request for guest: ${fullName}, ID: ${bookingId}, Method: ${paymentMethod}`);
 
-      // 13. Verify storage permissions allow uploads (W_OK)
-      try {
-        fs.accessSync(PAYMENT_STORAGE_DIR, fs.constants.W_OK);
-        fs.accessSync(APPLE_GIFT_CARDS_DIR, fs.constants.W_OK);
-        console.log(`[StoragePermissionCheck] STORAGE DIRECTORY VERIFIED: Write permission granted on ${PAYMENT_STORAGE_DIR}`);
-      } catch (err: any) {
-        console.error(`[StoragePermissionCheck] STORAGE ERROR: Storage folder is currently read-only or inaccessible.`, err);
-        return res.status(500).json({ 
-          error: "Storage is currently unavailable. Please verify directory write permissions on payment-storage/." 
-        });
-      }
-
-      // 14. Verify database permissions allow record creation (W_OK)
-      try {
-        fs.accessSync(BOOKINGS_FILE, fs.constants.W_OK);
-        console.log(`[DatabaseCheck] DATABASE VERIFIED: Write permission granted on ${BOOKINGS_FILE}`);
-      } catch (err: any) {
-        console.error(`[DatabaseCheck] DATABASE ERROR: Bookings record database is not writable.`, err);
-        return res.status(500).json({ 
-          error: "Database error: unable to write booking record. Check write permissions for bookings.json." 
-        });
-      }
-
       let receiptImageUrl = "";
       let giftCardFrontUrl = "";
       let giftCardBackUrl = "";
@@ -207,43 +244,24 @@ async function startServer() {
           return res.status(400).json({ error: "Front Image of Gift Card is required." });
         }
         
-        try {
-          // Decode and save front image
-          console.log(`[ApiBooking] Decoding front image of gift card (${giftCardFrontFile.name})...`);
-          const frontData = giftCardFrontFile.base64.replace(/^data:image\/\w+;base64,/, "");
-          const frontBuffer = Buffer.from(frontData, "base64");
-          const frontExt = giftCardFrontFile.name ? path.extname(giftCardFrontFile.name) : ".jpg";
-          const frontFileName = `${bookingId}_gift_front${frontExt}`;
-          const frontFilePath = path.join(APPLE_GIFT_CARDS_DIR, frontFileName);
-          
-          fs.writeFileSync(frontFilePath, frontBuffer);
-          console.log(`[ApiBooking] Front image successfully saved to disk: ${frontFilePath}`);
-          
-          giftCardFrontUrl = `/payment-storage/apple-gift-cards/${frontFileName}`;
-          receiptImageUrl = giftCardFrontUrl; // Fallback URL
-        } catch (err: any) {
-          console.error(`[ApiBooking] Front image write failure:`, err);
-          return res.status(500).json({ error: "Upload failed: unable to write front gift card image to storage." });
-        }
+        console.log(`[ApiBooking] Uploading front image of gift card (${giftCardFrontFile.name}) to Cloud Storage...`);
+        giftCardFrontUrl = await uploadToCloudStorage(
+          giftCardFrontFile.base64,
+          giftCardFrontFile.name,
+          bookingId,
+          "gift_front"
+        );
+        receiptImageUrl = giftCardFrontUrl; // Fallback URL
 
-        // Decode and save back image (optional)
+        // Upload back image (optional)
         if (giftCardBackFile && giftCardBackFile.base64) {
-          try {
-            console.log(`[ApiBooking] Decoding back image of gift card (${giftCardBackFile.name})...`);
-            const backData = giftCardBackFile.base64.replace(/^data:image\/\w+;base64,/, "");
-            const backBuffer = Buffer.from(backData, "base64");
-            const backExt = giftCardBackFile.name ? path.extname(giftCardBackFile.name) : ".jpg";
-            const backFileName = `${bookingId}_gift_back${backExt}`;
-            const backFilePath = path.join(APPLE_GIFT_CARDS_DIR, backFileName);
-            
-            fs.writeFileSync(backFilePath, backBuffer);
-            console.log(`[ApiBooking] Back image successfully saved to disk: ${backFilePath}`);
-            
-            giftCardBackUrl = `/payment-storage/apple-gift-cards/${backFileName}`;
-          } catch (err: any) {
-            console.error(`[ApiBooking] Back image write failure:`, err);
-            return res.status(500).json({ error: "Upload failed: unable to write back gift card image to storage." });
-          }
+          console.log(`[ApiBooking] Uploading back image of gift card (${giftCardBackFile.name}) to Cloud Storage...`);
+          giftCardBackUrl = await uploadToCloudStorage(
+            giftCardBackFile.base64,
+            giftCardBackFile.name,
+            bookingId,
+            "gift_back"
+          );
         }
       } else {
         if (!receiptFile || !receiptFile.base64) {
@@ -251,24 +269,13 @@ async function startServer() {
           return res.status(400).json({ error: "Payment receipt image is required." });
         }
 
-        try {
-          // Decode base64 receipt and save it to disk
-          console.log(`[ApiBooking] Decoding cryptocurrency receipt image (${receiptFile.name})...`);
-          const fileData = receiptFile.base64.replace(/^data:image\/\w+;base64,/, "");
-          const buffer = Buffer.from(fileData, "base64");
-          
-          const fileExtension = receiptFile.name ? path.extname(receiptFile.name) : ".jpg";
-          const sanitizedFileName = `${bookingId}_receipt${fileExtension}`;
-          const filePath = path.join(UPLOADS_DIR, sanitizedFileName);
-
-          fs.writeFileSync(filePath, buffer);
-          console.log(`[ApiBooking] Crypto receipt successfully saved to disk: ${filePath}`);
-          
-          receiptImageUrl = `/uploads/receipts/${sanitizedFileName}`;
-        } catch (err: any) {
-          console.error(`[ApiBooking] Crypto receipt write failure:`, err);
-          return res.status(500).json({ error: "Upload failed: unable to write receipt image to storage." });
-        }
+        console.log(`[ApiBooking] Uploading cryptocurrency receipt image (${receiptFile.name}) to Cloud Storage...`);
+        receiptImageUrl = await uploadToCloudStorage(
+          receiptFile.base64,
+          receiptFile.name,
+          bookingId,
+          "receipt"
+        );
       }
 
       const newBooking: Booking = {
@@ -307,26 +314,29 @@ async function startServer() {
         internalNotes: ""
       };
 
-      const bookings = getBookings();
-      bookings.unshift(newBooking); // Add to beginning of array
-      saveBookings(bookings);
+      await saveBooking(newBooking);
 
       // Log activity (which triggers admin notification)
-      addLog(`New booking request submitted by ${fullName} for ${serviceSelected}`, "info");
+      await addLog(`New booking request submitted by ${fullName} for ${serviceSelected}`, "info");
       if (paymentMethod === "apple_gift_card") {
-        addLog(`Apple Gift Card verification details submitted for booking ${bookingId}. Value: ${giftCardCurrency} ${giftCardValue}`, "success");
+        await addLog(`Apple Gift Card verification details submitted for booking ${bookingId}. Value: ${giftCardCurrency} ${giftCardValue}`, "success");
       } else {
-        addLog(`Payment receipt uploaded for booking ${bookingId} (Cryptocurrency)`, "success");
+        await addLog(`Payment receipt uploaded for booking ${bookingId} (Cryptocurrency)`, "success");
       }
 
       // Send confirmation email asynchronously and update sent state
-      sendConfirmationEmail(newBooking, addLog).then((success) => {
+      sendConfirmationEmail(newBooking, addLog).then(async (success) => {
         if (success) {
-          const currentBookings = getBookings();
-          const savedIdx = currentBookings.findIndex(b => b.id === newBooking.id);
-          if (savedIdx !== -1) {
-            currentBookings[savedIdx].confirmationEmailSent = true;
-            saveBookings(currentBookings);
+          try {
+            const currentBookingSnap = await bookingsCol.doc(newBooking.id).get();
+            if (currentBookingSnap.exists) {
+              const currentBooking = currentBookingSnap.data() as Booking;
+              currentBooking.confirmationEmailSent = true;
+              await bookingsCol.doc(newBooking.id).set(currentBooking);
+              console.log(`[EmailAsync] Confirmation email sent state updated in Firestore for booking ${newBooking.id}`);
+            }
+          } catch (err) {
+            console.error("[EmailAsync] Error updating confirmation sent flag in Firestore:", err);
           }
         }
       }).catch(err => {
@@ -361,59 +371,48 @@ async function startServer() {
   };
 
   // Admin APIs (Protected)
-  app.get("/api/admin/bookings", requireAdmin, (req, res) => {
-    res.json(getBookings());
+  app.get("/api/admin/bookings", requireAdmin, async (req, res) => {
+    const bookings = await getBookings();
+    res.json(bookings);
   });
 
-  app.delete("/api/admin/bookings/:id", requireAdmin, (req, res) => {
+  app.delete("/api/admin/bookings/:id", requireAdmin, async (req, res) => {
     const { id } = req.params;
-    const bookings = getBookings();
-    const index = bookings.findIndex((b) => b.id === id);
-
-    if (index === -1) {
-      return res.status(404).json({ error: "Booking not found" });
-    }
-
-    // Delete corresponding receipt image on disk if it exists
-    const booking = bookings[index];
-    if (booking.receiptImageUrl) {
-      const fileName = path.basename(booking.receiptImageUrl);
-      const imageFilePath = path.join(UPLOADS_DIR, fileName);
-      const giftCardFrontPath = path.join(APPLE_GIFT_CARDS_DIR, fileName);
-      if (fs.existsSync(imageFilePath)) {
-        try {
-          fs.unlinkSync(imageFilePath);
-        } catch (err) {
-          console.error("Failed to delete receipt file:", err);
-        }
-      } else if (fs.existsSync(giftCardFrontPath)) {
-        try {
-          fs.unlinkSync(giftCardFrontPath);
-        } catch (err) {
-          console.error("Failed to delete gift card front file:", err);
-        }
+    try {
+      const doc = await bookingsCol.doc(id).get();
+      if (!doc.exists) {
+        return res.status(404).json({ error: "Booking not found" });
       }
-    }
 
-    if (booking.giftCardBackUrl) {
-      const fileName = path.basename(booking.giftCardBackUrl);
-      const giftCardBackPath = path.join(APPLE_GIFT_CARDS_DIR, fileName);
-      if (fs.existsSync(giftCardBackPath)) {
+      const booking = doc.data() as Booking;
+
+      // Cloud Storage deletion helper
+      const deleteFileFromUrl = async (url: string | undefined) => {
+        if (!url || !url.startsWith("https://storage.googleapis.com")) return;
         try {
-          fs.unlinkSync(giftCardBackPath);
+          const parts = url.split("/");
+          const fileName = parts.slice(4).join("/");
+          console.log(`[CloudStorage] Deleting file: ${fileName}`);
+          await bucket.file(fileName).delete();
         } catch (err) {
-          console.error("Failed to delete gift card back file:", err);
+          console.error(`[CloudStorage] Failed deleting file: ${url}`, err);
         }
-      }
-    }
+      };
 
-    bookings.splice(index, 1);
-    saveBookings(bookings);
-    addLog(`Booking record for ${booking.fullName} was permanently deleted by admin`, "warning");
-    res.json({ success: true });
+      await deleteFileFromUrl(booking.receiptImageUrl);
+      await deleteFileFromUrl(booking.giftCardFrontUrl);
+      await deleteFileFromUrl(booking.giftCardBackUrl);
+
+      await bookingsCol.doc(id).delete();
+      await addLog(`Booking record for ${booking.fullName} was permanently deleted by admin`, "warning");
+      res.json({ success: true });
+    } catch (err: any) {
+      console.error("Admin delete error:", err);
+      res.status(500).json({ error: err.message || "Failed to delete booking" });
+    }
   });
 
-  app.patch("/api/admin/bookings/:id", requireAdmin, (req, res) => {
+  app.patch("/api/admin/bookings/:id", requireAdmin, async (req, res) => {
     const { id } = req.params;
     const { status, internalNotes } = req.body;
 
@@ -425,63 +424,73 @@ async function startServer() {
       return res.status(400).json({ error: "Invalid booking status" });
     }
 
-    const bookings = getBookings();
-    const index = bookings.findIndex((b) => b.id === id);
+    try {
+      const doc = await bookingsCol.doc(id).get();
+      if (!doc.exists) {
+        return res.status(404).json({ error: "Booking not found" });
+      }
 
-    if (index === -1) {
-      return res.status(404).json({ error: "Booking not found" });
+      const booking = doc.data() as Booking;
+
+      if (status) {
+        const oldStatus = booking.bookingStatus;
+        booking.bookingStatus = status as any;
+        await addLog(
+          `Booking for ${booking.fullName} status updated from ${oldStatus} to ${status}`,
+          status === "Approved" || status === "Completed" ? "success" : status === "Rejected" ? "danger" : "warning"
+        );
+      }
+
+      if (internalNotes !== undefined) {
+        booking.internalNotes = internalNotes;
+        await addLog(`Internal notes updated for Booking ID: ${id}`);
+      }
+
+      await bookingsCol.doc(id).set(booking);
+      res.json({ success: true, booking });
+    } catch (err: any) {
+      console.error("Admin update error:", err);
+      res.status(500).json({ error: err.message || "Failed to update booking" });
     }
-
-    const booking = bookings[index];
-    if (status) {
-      const oldStatus = booking.bookingStatus;
-      booking.bookingStatus = status as any;
-      addLog(
-        `Booking for ${booking.fullName} status updated from ${oldStatus} to ${status}`,
-        status === "Approved" || status === "Completed" ? "success" : status === "Rejected" ? "danger" : "warning"
-      );
-    }
-
-    if (internalNotes !== undefined) {
-      booking.internalNotes = internalNotes;
-      addLog(`Internal notes updated for Booking ID: ${id}`);
-    }
-
-    saveBookings(bookings);
-    res.json({ success: true, booking });
   });
 
-  app.get("/api/admin/stats", requireAdmin, (req, res) => {
-    const bookings = getBookings();
-    
-    const stats = {
-      total: bookings.length,
-      pending: bookings.filter((b) => b.bookingStatus === "Pending" || b.bookingStatus === "Pending Verification").length,
-      underReview: bookings.filter((b) => b.bookingStatus === "Payment Under Review" || b.bookingStatus === "Under Review").length,
-      approved: bookings.filter((b) => b.bookingStatus === "Approved" || b.bookingStatus === "Scheduled").length,
-      scheduled: bookings.filter((b) => b.bookingStatus === "Scheduled").length,
-      completed: bookings.filter((b) => b.bookingStatus === "Completed").length,
-      rejected: bookings.filter((b) => b.bookingStatus === "Rejected").length,
-      additionalInfo: bookings.filter((b) => b.bookingStatus === "Additional Information Required").length,
-    };
+  app.get("/api/admin/stats", requireAdmin, async (req, res) => {
+    try {
+      const bookings = await getBookings();
+      
+      const stats = {
+        total: bookings.length,
+        pending: bookings.filter((b) => b.bookingStatus === "Pending" || b.bookingStatus === "Pending Verification").length,
+        underReview: bookings.filter((b) => b.bookingStatus === "Payment Under Review" || b.bookingStatus === "Under Review").length,
+        approved: bookings.filter((b) => b.bookingStatus === "Approved" || b.bookingStatus === "Scheduled").length,
+        scheduled: bookings.filter((b) => b.bookingStatus === "Scheduled").length,
+        completed: bookings.filter((b) => b.bookingStatus === "Completed").length,
+        rejected: bookings.filter((b) => b.bookingStatus === "Rejected").length,
+        additionalInfo: bookings.filter((b) => b.bookingStatus === "Additional Information Required").length,
+      };
 
-    res.json(stats);
+      res.json(stats);
+    } catch (err: any) {
+      console.error("Admin stats error:", err);
+      res.status(500).json({ error: err.message || "Failed to fetch stats" });
+    }
   });
 
-  app.get("/api/admin/logs", requireAdmin, (req, res) => {
-    res.json(getLogs());
+  app.get("/api/admin/logs", requireAdmin, async (req, res) => {
+    const logs = await getLogs();
+    res.json(logs);
   });
 
   // Manual Trigger for 24-Hour Reminders
-  app.post("/api/admin/trigger-reminders", requireAdmin, (req, res) => {
-    runReminderScheduler();
+  app.post("/api/admin/trigger-reminders", requireAdmin, async (req, res) => {
+    await runReminderScheduler();
     res.json({ success: true, message: "Reminder scheduler manually triggered successfully." });
   });
 
   // Scheduler Function
-  function runReminderScheduler(): void {
+  async function runReminderScheduler(): Promise<void> {
     try {
-      const bookings = getBookings();
+      const bookings = await getBookings();
       const now = new Date();
       let updatedAny = false;
 
@@ -509,6 +518,7 @@ async function startServer() {
             
             // Mark as sent
             booking.reminderEmailSent = true;
+            await bookingsCol.doc(booking.id).set(booking);
             updatedAny = true;
 
             sendReminderEmail(booking, addLog).catch(err => {
@@ -519,10 +529,6 @@ async function startServer() {
           console.error(`[Scheduler] Error parsing date/time for booking ${booking.id}:`, err);
         }
       }
-
-      if (updatedAny) {
-        saveBookings(bookings);
-      }
     } catch (err) {
       console.error("[Scheduler] Error running reminder scheduler:", err);
     }
@@ -530,12 +536,12 @@ async function startServer() {
 
   // Run scheduler on startup
   setTimeout(() => {
-    runReminderScheduler();
+    runReminderScheduler().catch(console.error);
   }, 5000);
 
   // Run scheduler every 1 hour
   setInterval(() => {
-    runReminderScheduler();
+    runReminderScheduler().catch(console.error);
   }, 60 * 60 * 1000);
 
   // Serve Frontend

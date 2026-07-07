@@ -20,6 +20,84 @@ export default function HomeView({ setCurrentTab, onBookClick, onSelectService }
   const [contactForm, setContactForm] = useState({ name: "", email: "", msg: "" });
   const [contactSubmitted, setContactSubmitted] = useState(false);
 
+  // Wellness Insights State
+  const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const [currentTipIdx, setCurrentTipIdx] = useState<number>(0);
+
+  const wellnessInsights = [
+    {
+      id: "i1",
+      category: "self-care",
+      categoryLabel: "Self-Care Ritual",
+      title: "The 20-Minute Posture Reset",
+      content: "After long sessions of desk work, your chest muscles contract, pulling your head forward. Dedicate 20 minutes to a passive chest-opener: place a rolled towel along your spine and lie back on it, allowing your arms to fall to the sides. Breathe deeply into your ribs to release tension in the pectoral fascia.",
+      readTime: "2 min read",
+      author: "Elena Rostova, Lead Therapist"
+    },
+    {
+      id: "i2",
+      category: "massage-science",
+      categoryLabel: "Massage Benefits",
+      title: "Post-Therapy Lymphatic Hydration",
+      content: "Deep bodywork stimulates cellular circulation and releases metabolic residues trapped in dense muscle fibers. Drinking structured warm water immediately following a session is vital—it supports your lymphatic system in flushing out these residues, preventing next-day muscle soreness and fatigue.",
+      readTime: "3 min read",
+      author: "Dr. Clara Thorne, Somatic Specialist"
+    },
+    {
+      id: "i3",
+      category: "mind-body",
+      categoryLabel: "Somatic Mindset",
+      title: "Nervous System Grounding (4-7-8)",
+      content: "If you carry mental fatigue, your muscles remain chronically alert. Restore parasympathetic tone by practicing the 4-7-8 breathing method: inhale for 4 seconds, hold for 7 seconds, and exhale slowly for 8 seconds. Repeating this cycle four times signals safety to the autonomic nervous system, promoting muscular release.",
+      readTime: "1 min read",
+      author: "Arthur Sterling, Movement Coach"
+    },
+    {
+      id: "i4",
+      category: "self-care",
+      categoryLabel: "Self-Care Ritual",
+      title: "Fascial Release Rocking Practice",
+      content: "Fascia—the connective tissue wrapping your muscles—becomes rigid with stagnation. Every morning, spend 5 minutes gently rocking your hips back and forth or rolling your feet over a tennis ball. This hydration technique keeps the collagen fibers of your fascia fluid, elastic, and pain-free.",
+      readTime: "2 min read",
+      author: "Elena Rostova, Lead Therapist"
+    },
+    {
+      id: "i5",
+      category: "massage-science",
+      categoryLabel: "Massage Benefits",
+      title: "Why Consistent Rhythm Matters",
+      content: "A single massage releases acute tension, but somatic memory causes muscles to revert to old holding patterns within weeks. Committing to a consistent 3-to-4 week cadence retrains the nervous system, structurally remodeling your posture and preventing chronic pain from solidifying.",
+      readTime: "3 min read",
+      author: "Dr. Marcus Thorne, Sanctuary Guest"
+    },
+    {
+      id: "i6",
+      category: "mind-body",
+      categoryLabel: "Somatic Mindset",
+      title: "Vagus Nerve Cold Calibration",
+      content: "Your vagus nerve regulates physical calm. Splash cold water on your face or place a chilled compress on your chest for 30 seconds when stress levels spike. This sudden temperature calibration stimulates vagal tone, lowering high heart rates and relieving tension in the neck, throat, and jaws.",
+      readTime: "2 min read",
+      author: "Sienna Brooks, Somatic Educator"
+    }
+  ];
+
+  const dailyTips = [
+    "Unclench your jaw right now, let your shoulders drop away from your ears, and take one full, deep breath.",
+    "Every hour of desk work deserves 2 minutes of standing up and looking into the distance to recalibrate your eyes and spine.",
+    "Try walking barefoot on natural soil or grass today for 5 minutes. Grounding helps normalize autonomic nervous system rhythm.",
+    "Incorporate gentle neck rolls into your evening routine. Let your breath lead the movement to soothe cervical strain.",
+    "Warm a small amount of botanical oil in your hands and massage the soles of your feet before bed to promote restorative sleep.",
+    "Acknowledge where your body is holding tension today without judgment. Simply direct a slow, warm exhale into that space."
+  ];
+
+  const filteredInsights = selectedCategory === "all"
+    ? wellnessInsights
+    : wellnessInsights.filter(insight => insight.category === selectedCategory);
+
+  const handleNextTip = () => {
+    setCurrentTipIdx((prev) => (prev + 1) % dailyTips.length);
+  };
+
   // Personalized Treatment Plan State
   const [selectedGoals, setSelectedGoals] = useState<string[]>([]);
   
@@ -1276,6 +1354,131 @@ export default function HomeView({ setCurrentTab, onBookClick, onSelectService }
             </motion.div>
           )}
         </AnimatePresence>
+      </section>
+
+      {/* WELLNESS INSIGHTS & SELF-CARE TIPS SECTION */}
+      <section id="wellness-insights" className="bg-stone-50 py-24 border-y border-organic-200">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="text-center max-w-3xl mx-auto space-y-4 mb-16">
+            <span className="text-xs font-mono tracking-[0.25em] text-organic-600 uppercase font-semibold block">
+              Somatic Wisdom & Practices
+            </span>
+            <h2 className="font-serif text-4xl sm:text-5xl font-light text-organic-800 tracking-tight">
+              Wellness Insights & Self-Care Tips
+            </h2>
+            <p className="text-organic-500 font-light leading-relaxed sans text-sm">
+              Explore professional insights and restorative self-care practices curated by Elena Rostova and our somatic specialists to sustain your flow between sessions.
+            </p>
+          </div>
+
+          {/* Interactive Category Selector */}
+          <div className="flex flex-wrap justify-center gap-3 mb-12">
+            {["all", "self-care", "massage-science", "mind-body"].map((cat) => (
+              <button
+                key={cat}
+                id={`insight-category-btn-${cat}`}
+                type="button"
+                onClick={() => setSelectedCategory(cat)}
+                className={`px-5 py-2 rounded-full border text-xs font-mono uppercase tracking-wider transition-all duration-200 cursor-pointer ${
+                  selectedCategory === cat
+                    ? "bg-organic-600 border-organic-600 text-white shadow-sm font-semibold"
+                    : "bg-white border-organic-200 hover:border-organic-350 text-organic-600"
+                }`}
+              >
+                {cat === "all" ? "View All Insights" : cat.replace("-", " ")}
+              </button>
+            ))}
+          </div>
+
+          {/* Insights Cards Grid with Smooth Transition */}
+          <motion.div 
+            layout 
+            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8"
+          >
+            <AnimatePresence mode="popLayout">
+              {filteredInsights.map((insight, idx) => (
+                <motion.div
+                  key={insight.id}
+                  id={`wellness-insight-card-${insight.id}`}
+                  layout
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.95 }}
+                  transition={{ duration: 0.3 }}
+                  className="bg-white rounded-3xl p-8 border border-organic-200 shadow-sm hover:shadow-md transition-shadow duration-300 flex flex-col justify-between group"
+                >
+                  <div className="space-y-4">
+                    <div className="flex justify-between items-center">
+                      <span className="bg-organic-100 text-organic-700 px-3 py-1 rounded-full text-[9px] font-mono uppercase tracking-wider font-semibold">
+                        {insight.categoryLabel}
+                      </span>
+                      <span className="text-[10px] font-mono text-organic-400 uppercase tracking-wider">
+                        {insight.readTime}
+                      </span>
+                    </div>
+                    
+                    <div className="space-y-2">
+                      <h3 className="font-serif text-xl font-light text-organic-850 group-hover:text-organic-600 transition-colors">
+                        {insight.title}
+                      </h3>
+                      <p className="text-xs text-organic-500 font-light leading-relaxed sans">
+                        {insight.content}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="pt-6 mt-6 border-t border-organic-100 flex items-center justify-between text-xs text-organic-600">
+                    <span className="font-serif italic font-light">{insight.author}</span>
+                    <div className="w-1.5 h-1.5 rounded-full bg-organic-300" />
+                  </div>
+                </motion.div>
+              ))}
+            </AnimatePresence>
+          </motion.div>
+
+          {/* Interactive Dynamic Practice of the Day Card */}
+          <div className="mt-20 bg-white border border-organic-200 rounded-[2.5rem] p-8 sm:p-12 max-w-3xl mx-auto shadow-md text-center space-y-6 relative overflow-hidden">
+            {/* Elegant Background Decoration */}
+            <div className="absolute top-0 right-0 w-32 h-32 bg-organic-50 rounded-bl-full flex items-center justify-center -z-0 pointer-events-none opacity-50" />
+
+            <div className="relative z-10 space-y-4 max-w-xl mx-auto">
+              <div className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-organic-100 text-organic-600 border border-organic-200 shadow-sm">
+                <Sparkles className="h-5 w-5 animate-pulse text-organic-600" />
+              </div>
+              
+              <div className="space-y-2">
+                <span className="text-[10px] font-mono uppercase tracking-[0.2em] text-organic-500 block">Somatic Ritual Alignment</span>
+                <h3 className="font-serif text-2xl sm:text-3xl font-light text-organic-800">Your Self-Care Practice of the Day</h3>
+                
+                <div className="min-h-[80px] flex items-center justify-center py-4">
+                  <AnimatePresence mode="wait">
+                    <motion.p
+                      key={currentTipIdx}
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -10 }}
+                      transition={{ duration: 0.3 }}
+                      className="text-sm sm:text-base text-organic-600 italic font-light leading-relaxed font-serif"
+                    >
+                      "{dailyTips[currentTipIdx]}"
+                    </motion.p>
+                  </AnimatePresence>
+                </div>
+              </div>
+
+              <button
+                key="draw-practice-btn"
+                id="draw-somatic-practice-btn"
+                type="button"
+                onClick={handleNextTip}
+                className="bg-organic-600 hover:bg-organic-700 text-white font-bold tracking-widest text-[11px] uppercase px-8 py-4 rounded-full shadow-sm hover:shadow-md transition-all inline-flex items-center gap-2 cursor-pointer"
+              >
+                Draw Another Self-Care Practice
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
       </section>
 
       {/* Collapsible FAQ Section */}
