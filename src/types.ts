@@ -112,9 +112,6 @@ export interface Booking {
   giftCardCode?: string;
   cryptoTxHash?: string;
   verificationStatus?: string;
-  username?: string;
-  temporaryPassword?: string;
-  customerId?: string;
 }
 
 export interface AdminLog {

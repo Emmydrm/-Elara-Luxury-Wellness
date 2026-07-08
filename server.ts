@@ -102,12 +102,7 @@ async function startServer() {
       // Generate clean IDs
       const bookingId = `book_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
       const customerId = `cust_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`;
-      const cleanName = fullName.toLowerCase().replace(/[^a-z0-9]/g, "").substring(0, 10);
-      const randomNum = Math.floor(100 + Math.random() * 900);
-      const username = cleanName ? `${cleanName}${randomNum}` : `user${randomNum}`;
-      const temporaryPassword = Math.random().toString(36).substring(2, 8).toUpperCase();
-
-      console.log(`[ApiBooking] Processing new onboarding booking request for guest: ${fullName}, ID: ${bookingId}, Username: ${username}`);
+      console.log(`[ApiBooking] Processing new onboarding booking request for guest: ${fullName}, ID: ${bookingId}`);
 
       // Extract service price and duration
       const selectedServiceObj = AVAILABLE_SERVICES.find(s => s.name === serviceSelected) || 
@@ -131,10 +126,6 @@ async function startServer() {
         receiptImageUrl: "",
         bookingStatus: "Awaiting Payment",
         submissionDate: new Date().toISOString(),
-        username,
-        temporaryPassword,
-        customerId,
-        bookingId,
         
         // Premium Fields Mapping
         therapist: therapist || "No Preference",
@@ -147,6 +138,7 @@ async function startServer() {
         internalNotes: "",
 
         // Explicit legacy fields for production project compatibility
+        bookingId,
         customerName: fullName,
 
         // Nested schema mapping
@@ -224,9 +216,7 @@ async function startServer() {
         giftCardType,
         giftCardCode,
         // Crypto details
-        cryptoTxHash,
-        walletUsed,
-        cryptoNetwork
+        cryptoTxHash
       } = req.body;
 
       if (!paymentMethod || (paymentMethod !== "apple_gift_card" && paymentMethod !== "crypto")) {
@@ -255,7 +245,7 @@ async function startServer() {
       }
 
       const now = new Date().toISOString();
-      const updatedFields: any = {
+      const updatedFields: Partial<Booking> = {
         paymentMethod,
         bookingStatus: "Pending Verification",
         lastUpdated: now,
@@ -268,8 +258,6 @@ async function startServer() {
         giftCardType: paymentMethod === "apple_gift_card" ? giftCardType : undefined,
         giftCardCode: paymentMethod === "apple_gift_card" ? giftCardCode : undefined,
         cryptoTxHash: paymentMethod === "crypto" ? cryptoTxHash : undefined,
-        walletUsed: paymentMethod === "crypto" ? walletUsed : undefined,
-        cryptoNetwork: paymentMethod === "crypto" ? cryptoNetwork : undefined,
 
         // Update nested structures for backward compatibility
         paymentVerification: {
@@ -279,8 +267,6 @@ async function startServer() {
           giftCardType: paymentMethod === "apple_gift_card" ? giftCardType : undefined,
           voucherCode: paymentMethod === "apple_gift_card" ? giftCardCode : undefined,
           cryptoTxHash: paymentMethod === "crypto" ? cryptoTxHash : undefined,
-          walletUsed: paymentMethod === "crypto" ? walletUsed : undefined,
-          cryptoNetwork: paymentMethod === "crypto" ? cryptoNetwork : undefined,
           verificationStatus: "Pending"
         }
       };
@@ -355,8 +341,7 @@ async function startServer() {
 
     const validStatuses = [
       "Pending", "Payment Under Review", "Approved", "Scheduled", "Completed", "Rejected",
-      "Pending Verification", "Under Review", "Additional Information Required",
-      "Pending Review", "Pending Payment", "Payment Verification"
+      "Pending Verification", "Under Review", "Additional Information Required"
     ];
     if (status && !validStatuses.includes(status)) {
       return res.status(400).json({ error: "Invalid booking status" });
