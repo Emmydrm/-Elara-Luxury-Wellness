@@ -1,11 +1,11 @@
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Menu, X, Flower, Calendar, Shield } from "lucide-react";
+import { Menu, X, Flower, Mail } from "lucide-react";
 
 interface HeaderProps {
   currentTab: string;
   setCurrentTab: (tab: string) => void;
-  onBookClick: () => void;
+  onBookClick: () => void; // This will trigger Contact tab navigation
 }
 
 export default function Header({ currentTab, setCurrentTab, onBookClick }: HeaderProps) {
@@ -15,7 +15,6 @@ export default function Header({ currentTab, setCurrentTab, onBookClick }: Heade
     { id: "home", label: "Home" },
     { id: "services", label: "Services" },
     { id: "how-it-works", label: "How It Works" },
-    { id: "dashboard", label: "My Booking" },
     { id: "about", label: "About" },
     { id: "contact", label: "Contact" },
   ];
@@ -80,8 +79,8 @@ export default function Header({ currentTab, setCurrentTab, onBookClick }: Heade
             className="flex items-center gap-2 bg-organic-600 hover:bg-organic-700 text-white px-6 py-3 rounded-full text-xs font-semibold uppercase tracking-widest transition-all duration-200 shadow-sm"
             id="header-cta-book"
           >
-            <Calendar className="h-4 w-4" />
-            Book Ritual
+            <Mail className="h-4 w-4" />
+            Request Consultation
           </button>
         </div>
 
@@ -90,9 +89,9 @@ export default function Header({ currentTab, setCurrentTab, onBookClick }: Heade
           <button
             onClick={onBookClick}
             className="bg-organic-600 hover:bg-organic-750 text-white p-2.5 rounded-full shadow-sm"
-            aria-label="Quick Book"
+            aria-label="Request Consultation"
           >
-            <Calendar className="h-4 w-4" />
+            <Mail className="h-4 w-4" />
           </button>
           <button
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
@@ -140,8 +139,8 @@ export default function Header({ currentTab, setCurrentTab, onBookClick }: Heade
                   className="flex w-full items-center justify-center gap-2 bg-organic-600 hover:bg-organic-700 text-white py-3.5 rounded-xl text-xs font-bold uppercase tracking-widest shadow-sm"
                   id="mobile-header-cta-book"
                 >
-                  <Calendar className="h-4 w-4" />
-                  Book Session Now
+                  <Mail className="h-4 w-4" />
+                  Request Consultation
                 </button>
               </div>
             </div>

@@ -140,7 +140,7 @@ export async function sendConfirmationEmail(
   logCallback?: (msg: string, type?: "info" | "success" | "warning" | "danger") => void
 ): Promise<boolean> {
   const clientEmail = booking.email;
-  const fromEmail = process.env.SMTP_FROM || "appointments@elarawellness.com";
+  const fromEmail = process.env.SMTP_FROM || "info.elarawellness@gmail.com";
   
   const subject = `Booking Confirmed: ${booking.serviceSelected} - Elara Somatic Sanctuary`;
   
@@ -249,7 +249,7 @@ export async function sendReminderEmail(
   logCallback?: (msg: string, type?: "info" | "success" | "warning" | "danger") => void
 ): Promise<boolean> {
   const clientEmail = booking.email;
-  const fromEmail = process.env.SMTP_FROM || "appointments@elarawellness.com";
+  const fromEmail = process.env.SMTP_FROM || "info.elarawellness@gmail.com";
   
   const subject = `Upcoming Ritual Reminder (24h): ${booking.serviceSelected} - Elara Somatic Sanctuary`;
   
@@ -376,4 +376,232 @@ export function parseAppointmentDateTime(dateStr: string, timeStr: string): Date
   }
 
   return new Date(year, month - 1, day, hours, minutes);
+}
+
+export interface InquiryForEmail {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  serviceSelected: string;
+  message: string;
+  submissionDate?: string;
+}
+
+export async function sendInquiryEmail(
+  inquiry: InquiryForEmail,
+  logCallback?: (msg: string, type?: "info" | "success" | "warning" | "danger") => void
+): Promise<boolean> {
+  const fromEmail = process.env.SMTP_USER || "info.elarawellness@gmail.com";
+  const toEmail = process.env.SMTP_TO_EMAIL || "info.elarawellness@gmail.com";
+  const clientEmail = inquiry.email;
+  const subject = `New Consultation Request - Elara Wellness`;
+
+  const timestamp = inquiry.submissionDate || new Date().toISOString();
+  const textBody = `New consultation request received.
+Name: ${inquiry.name}
+Email: ${inquiry.email}
+Phone: ${inquiry.phone || ""}
+Service: ${inquiry.serviceSelected}
+Message:
+${inquiry.message}
+Submitted:
+${timestamp}`;
+
+  const htmlBody = `
+    <div style="font-family: serif, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #E4E2DC; background-color: #F9F7F2; color: #2D2A26;">
+      <div style="text-align: center; border-bottom: 1px solid #E4E2DC; padding-bottom: 20px; margin-bottom: 20px;">
+        <h2 style="letter-spacing: 3px; font-weight: 300; margin: 0; color: #4A5D4E;">ELARA WELLNESS</h2>
+        <p style="font-size: 10px; text-transform: uppercase; letter-spacing: 2px; color: #736E64; margin: 5px 0 0 0;">The Art of Stillness</p>
+      </div>
+      
+      <p style="font-size: 14px; line-height: 1.6;">New consultation request received.</p>
+      
+      <table style="width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 13px;">
+        <tr>
+          <td style="padding: 8px 0; border-bottom: 1px solid #E4E2DC; font-weight: bold; width: 150px; color: #4A5D4E;">Name:</td>
+          <td style="padding: 8px 0; border-bottom: 1px solid #E4E2DC;">${inquiry.name}</td>
+        </tr>
+        <tr>
+          <td style="padding: 8px 0; border-bottom: 1px solid #E4E2DC; font-weight: bold; color: #4A5D4E;">Email:</td>
+          <td style="padding: 8px 0; border-bottom: 1px solid #E4E2DC;">${inquiry.email}</td>
+        </tr>
+        <tr>
+          <td style="padding: 8px 0; border-bottom: 1px solid #E4E2DC; font-weight: bold; color: #4A5D4E;">Phone:</td>
+          <td style="padding: 8px 0; border-bottom: 1px solid #E4E2DC;">${inquiry.phone || ""}</td>
+        </tr>
+        <tr>
+          <td style="padding: 8px 0; border-bottom: 1px solid #E4E2DC; font-weight: bold; color: #4A5D4E;">Service:</td>
+          <td style="padding: 8px 0; border-bottom: 1px solid #E4E2DC; font-weight: bold; color: #4A5D4E;">${inquiry.serviceSelected}</td>
+        </tr>
+        <tr>
+          <td style="padding: 8px 0; border-bottom: 1px solid #E4E2DC; font-weight: bold; color: #4A5D4E;">Submitted:</td>
+          <td style="padding: 8px 0; border-bottom: 1px solid #E4E2DC;">${timestamp}</td>
+        </tr>
+      </table>
+      
+      <div style="background-color: #EFECE6; padding: 15px; border-radius: 8px; margin: 20px 0; font-size: 13px; line-height: 1.6; border: 1px solid #E4E2DC;">
+        <strong style="color: #4A5D4E;">Message:</strong><br/>
+        <div style="white-space: pre-wrap; margin-top: 8px; color: #2D2A26;">${inquiry.message}</div>
+      </div>
+      
+      <p style="font-size: 11px; color: #736E64; border-top: 1px solid #E4E2DC; padding-top: 15px; text-align: center; font-family: monospace; margin-top: 30px;">
+        SYSTEM CONFIRMATION • FIRESTORE LOGGED
+      </p>
+    </div>
+  `;
+
+  try {
+    const activeTransporter = getTransporter();
+    if (activeTransporter) {
+      const mailOptions = {
+        from: `"Elara Sanctuary Support" <${fromEmail}>`,
+        to: toEmail,
+        replyTo: clientEmail,
+        subject,
+        text: textBody,
+        html: htmlBody,
+      };
+
+      await activeTransporter.sendMail(mailOptions);
+      if (logCallback) {
+        logCallback(`[EmailService] Inquiry email successfully sent to Admin (${toEmail}) for ${inquiry.name}`, "success");
+      }
+      return true;
+    } else {
+      if (logCallback) {
+        logCallback(`[Email Simulation] Inquiry received: Name=${inquiry.name}, Service=${inquiry.serviceSelected}, Email=${inquiry.email}`, "info");
+      }
+      return true;
+    }
+  } catch (error: any) {
+    console.error("[EmailService] Error sending inquiry email:", error);
+    if (logCallback) {
+      logCallback(`[EmailService] Failed to send inquiry email: ${error.message || String(error)}`, "warning");
+    }
+    return false;
+  }
+}
+
+export interface ContactRequest {
+  fullName: string;
+  email: string;
+  phone: string;
+  service: string;
+  message: string;
+}
+
+export async function sendContactEmails(
+  contact: ContactRequest,
+  logCallback?: (msg: string, type?: "info" | "success" | "warning" | "danger") => void
+): Promise<{ adminSent: boolean; customerSent: boolean }> {
+  const fromEmail = process.env.SMTP_USER || "info.elarawellness@gmail.com";
+  const adminToEmail = "info.elarawellness@gmail.com";
+  const clientEmail = contact.email;
+
+  const adminSubject = `New Consultation Request – Elara Wellness`;
+  const adminTextBody = `Name: ${contact.fullName}
+Email: ${contact.email}
+Phone: ${contact.phone}
+Service: ${contact.service}
+Message: ${contact.message}`;
+
+  const adminHtmlBody = `
+    <div style="font-family: serif, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #E4E2DC; background-color: #F9F7F2; color: #2D2A26;">
+      <div style="text-align: center; border-bottom: 1px solid #E4E2DC; padding-bottom: 20px; margin-bottom: 20px;">
+        <h2 style="letter-spacing: 3px; font-weight: 300; margin: 0; color: #4A5D4E;">ELARA WELLNESS</h2>
+        <p style="font-size: 10px; text-transform: uppercase; letter-spacing: 2px; color: #736E64; margin: 5px 0 0 0;">The Art of Stillness</p>
+      </div>
+      <p style="font-size: 14px; line-height: 1.6; font-weight: bold; color: #4A5D4E;">New Consultation Request</p>
+      <div style="font-size: 14px; line-height: 1.8; margin: 20px 0;">
+        <strong>Name:</strong> ${contact.fullName}<br/>
+        <strong>Email:</strong> ${contact.email}<br/>
+        <strong>Phone:</strong> ${contact.phone || "Not provided"}<br/>
+        <strong>Service:</strong> ${contact.service}<br/>
+        <strong>Message:</strong><br/>
+        <div style="white-space: pre-wrap; background-color: #EFECE6; padding: 15px; border-radius: 8px; margin-top: 8px; border: 1px solid #E4E2DC;">${contact.message}</div>
+      </div>
+    </div>
+  `;
+
+  const customerSubject = `Your Consultation Request Has Been Received`;
+  const customerTextBody = `Thank you for contacting Elara Wellness. Our concierge team will review your request and contact you shortly.`;
+  const customerHtmlBody = `
+    <div style="font-family: serif, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #E4E2DC; background-color: #F9F7F2; color: #2D2A26;">
+      <div style="text-align: center; border-bottom: 1px solid #E4E2DC; padding-bottom: 20px; margin-bottom: 20px;">
+        <h2 style="letter-spacing: 3px; font-weight: 300; margin: 0; color: #4A5D4E;">ELARA WELLNESS</h2>
+        <p style="font-size: 10px; text-transform: uppercase; letter-spacing: 2px; color: #736E64; margin: 5px 0 0 0;">The Art of Stillness</p>
+      </div>
+      <p style="font-size: 14px; line-height: 1.6;">Thank you for contacting Elara Wellness.</p>
+      <p style="font-size: 14px; line-height: 1.6;">Our concierge team will review your request and contact you shortly.</p>
+      <div style="border-top: 1px solid #E4E2DC; padding-top: 15px; margin-top: 30px; font-size: 12px; color: #736E64; text-align: center;">
+        Elara Somatic Sanctuary • Dedicated Luxury Concierge
+      </div>
+    </div>
+  `;
+
+  let adminSent = false;
+  let customerSent = false;
+
+  try {
+    const activeTransporter = getTransporter();
+    if (activeTransporter) {
+      // 1. Send to Admin
+      await activeTransporter.sendMail({
+        from: `"Elara Sanctuary Support" <${fromEmail}>`,
+        to: adminToEmail,
+        replyTo: clientEmail,
+        subject: adminSubject,
+        text: adminTextBody,
+        html: adminHtmlBody,
+      });
+      adminSent = true;
+      if (logCallback) {
+        logCallback(`[EmailService] Admin consultation alert sent to ${adminToEmail}`, "success");
+      }
+
+      // 2. Send to Customer
+      await activeTransporter.sendMail({
+        from: `"Elara Sanctuary" <${fromEmail}>`,
+        to: clientEmail,
+        subject: customerSubject,
+        text: customerTextBody,
+        html: customerHtmlBody,
+      });
+      customerSent = true;
+      if (logCallback) {
+        logCallback(`[EmailService] Customer receipt confirmation sent to ${clientEmail}`, "success");
+      }
+    } else {
+      // Simulation mode
+      console.log(`
+[Email Simulation] New Contact Submission
+=============================================
+ADMIN EMAIL:
+To: ${adminToEmail}
+Subject: ${adminSubject}
+Body:
+${adminTextBody}
+---------------------------------------------
+CUSTOMER EMAIL:
+To: ${clientEmail}
+Subject: ${customerSubject}
+Body:
+${customerTextBody}
+=============================================
+      `);
+      adminSent = true;
+      customerSent = true;
+      if (logCallback) {
+        logCallback(`[Email Simulation] Contact form handled successfully under simulation.`, "info");
+      }
+    }
+  } catch (error: any) {
+    console.error("[EmailService] Error sending contact emails:", error);
+    if (logCallback) {
+      logCallback(`[EmailService] Contact emails failed: ${error.message || String(error)}`, "warning");
+    }
+  }
+
+  return { adminSent, customerSent };
 }

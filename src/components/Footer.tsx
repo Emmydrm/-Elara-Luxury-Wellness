@@ -1,5 +1,5 @@
 import React from "react";
-import { Flower, Phone, Mail, Clock, MapPin, Shield, Heart } from "lucide-react";
+import { Flower, Phone, Mail, Clock, MapPin, Heart } from "lucide-react";
 
 interface FooterProps {
   setCurrentTab: (tab: string) => void;
@@ -67,7 +67,7 @@ export default function Footer({ setCurrentTab, onBookClick }: FooterProps) {
                   }}
                   className="text-organic-300 hover:text-white transition-colors"
                 >
-                  How Booking Works
+                  How It Works
                 </button>
               </li>
               <li>
@@ -83,21 +83,10 @@ export default function Footer({ setCurrentTab, onBookClick }: FooterProps) {
               </li>
               <li>
                 <button
-                  onClick={() => {
-                    setCurrentTab("dashboard");
-                    window.scrollTo({ top: 0, behavior: "smooth" });
-                  }}
-                  className="text-organic-300 hover:text-white transition-colors"
-                >
-                  My Booking Portal
-                </button>
-              </li>
-              <li>
-                <button
                   onClick={onBookClick}
                   className="text-organic-350 font-medium hover:text-white transition-colors flex items-center gap-1"
                 >
-                  Schedule Appointment
+                  Request Consultation
                 </button>
               </li>
             </ul>
@@ -141,11 +130,11 @@ export default function Footer({ setCurrentTab, onBookClick }: FooterProps) {
               </li>
               <li>
                 <a
-                  href="mailto:appointments@elarawellness.com"
+                  href="mailto:info.elarawellness@gmail.com"
                   className="flex items-center gap-2 hover:text-white transition-colors"
                 >
                   <Mail className="h-4 w-4 text-organic-400" />
-                  <span>appointments@elarawellness.com</span>
+                  <span>info.elarawellness@gmail.com</span>
                 </a>
               </li>
             </ul>

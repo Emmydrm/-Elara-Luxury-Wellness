@@ -1,6 +1,6 @@
 {
   "name": "Massage Therapy & Wellness",
-  "description": "Premium massage therapy website featuring online booking, custom client onboarding, payment verification, and a dedicated administrator portal.",
+  "description": "Premium massage therapy and somatic wellness sanctuary website featuring custom consultation inquiries and direct concierge email delivery.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

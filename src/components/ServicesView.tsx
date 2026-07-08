@@ -1,10 +1,10 @@
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Clock, Star, Heart, ArrowRight, Sparkles, Shield, Check, Award, Search } from "lucide-react";
+import { Sparkles, Heart, ArrowRight, Check, Search } from "lucide-react";
 import { AVAILABLE_SERVICES, SPECIAL_TREATMENTS } from "../types";
 
 interface ServicesViewProps {
-  onSelectService: (serviceId: string) => void;
+  onSelectService: (serviceName: string) => void;
 }
 
 type ServiceCategory = "ALL" | "RELAX" | "DEEP" | "SPECIALTY";
@@ -15,8 +15,8 @@ export default function ServicesView({ onSelectService }: ServicesViewProps) {
 
   // Map services to categories for clean navigation
   const getCategoryForService = (id: string): ServiceCategory => {
-    const relaxIds = ["swedish", "relaxation", "stress-relief", "aromatherapy", "wellness"];
-    const deepIds = ["deep-tissue", "sports", "therapeutic", "trigger-point", "recovery"];
+    const relaxIds = ["swedish-massage", "relaxation-massage", "stress-relief-massage", "aromatherapy-massage", "wellness-massage"];
+    const deepIds = ["deep-tissue-massage", "sports-massage", "therapeutic-massage", "trigger-point-therapy", "recovery-massage"];
     if (relaxIds.includes(id)) return "RELAX";
     if (deepIds.includes(id)) return "DEEP";
     return "SPECIALTY";
@@ -54,11 +54,11 @@ export default function ServicesView({ onSelectService }: ServicesViewProps) {
       initial={{ opacity: 0, y: 15 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5 }}
-      className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 space-y-24"
+      className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 space-y-24 text-left"
     >
-      {/* 1. Header & Philosophy */}
+      {/* Header & Philosophy */}
       <div className="text-center max-w-3xl mx-auto space-y-6">
-        <span className="text-xs font-mono tracking-[0.25em] text-organic-600 font-semibold uppercase block font-mono">The Wellness Registry</span>
+        <span className="text-xs font-mono tracking-[0.25em] text-organic-600 font-semibold uppercase block">The Wellness Registry</span>
         <h1 className="font-serif text-4xl sm:text-5xl font-light text-organic-800 tracking-tight">
           Curated Ceremonies & Treatments
         </h1>
@@ -86,11 +86,11 @@ export default function ServicesView({ onSelectService }: ServicesViewProps) {
         </div>
       </div>
 
-      {/* 2. PROMINENT SECTION: SPECIAL TREATMENTS & PREMIUM EXPERIENCES */}
+      {/* PROMINENT SECTION: SPECIAL TREATMENTS & PREMIUM EXPERIENCES */}
       {filteredSpecialTreatments.length > 0 && (
         <section className="space-y-12">
           <div className="border-b border-organic-200 pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
-            <div className="space-y-2 text-left">
+            <div className="space-y-2">
               <div className="inline-flex items-center gap-1.5 text-organic-600 font-mono text-xs uppercase tracking-wider font-semibold">
                 <Sparkles className="h-4 w-4 text-organic-600 animate-pulse" /> Exclusive Collection
               </div>
@@ -98,7 +98,7 @@ export default function ServicesView({ onSelectService }: ServicesViewProps) {
                 Special Treatments & Premium Experiences
               </h2>
             </div>
-            <p className="text-organic-500 font-light text-xs max-w-md text-left leading-relaxed sans">
+            <p className="text-organic-500 font-light text-xs max-w-md leading-relaxed sans">
               Our most exclusive, high-end wellness ceremonies. These comprehensive, multi-stage luxury treatments provide complete physical reset and deep mental stillness.
             </p>
           </div>
@@ -115,7 +115,7 @@ export default function ServicesView({ onSelectService }: ServicesViewProps) {
                   transition={{ delay: (idx % 2) * 0.1 }}
                   className={`${
                     isNuru
-                      ? "bg-[#1C1917] text-stone-100 border-2 border-amber-500/60 shadow-xl hover:shadow-2xl hover:border-amber-400"
+                      ? "bg-neutral-900 text-stone-100 border-2 border-amber-500/60 shadow-xl hover:shadow-2xl hover:border-amber-400"
                       : "bg-stone-50 text-stone-800 border border-organic-200/80 shadow-sm hover:shadow-xl"
                   } rounded-[2rem] overflow-hidden transition-all duration-300 flex flex-col justify-between group relative`}
                 >
@@ -155,7 +155,7 @@ export default function ServicesView({ onSelectService }: ServicesViewProps) {
                       </div>
                     </div>
 
-                    <div className="p-8 space-y-6 text-left">
+                    <div className="p-8 space-y-6">
                       <div className="space-y-3">
                         <h3 className={`${
                           isNuru ? "text-amber-400 font-serif text-3xl font-light tracking-wide" : "text-organic-800 font-serif text-2xl font-light"
@@ -196,14 +196,14 @@ export default function ServicesView({ onSelectService }: ServicesViewProps) {
 
                   <div className="px-8 pb-8 pt-2">
                     <button
-                      onClick={() => onSelectService(treatment.id)}
+                      onClick={() => onSelectService(treatment.name)}
                       className={`w-full ${
                         isNuru
                           ? "bg-gradient-to-r from-amber-500 to-amber-600 text-stone-950 hover:from-amber-400 hover:to-amber-500 active:scale-[0.99] font-bold border border-amber-400 shadow-amber-500/20"
                           : "bg-organic-850 hover:bg-organic-900 text-amber-400 border border-amber-500/20"
                       } py-4 rounded-xl text-xs font-bold uppercase tracking-widest transition-all cursor-pointer shadow-md flex items-center justify-center gap-2`}
                     >
-                      Book Now
+                      Request Consultation
                       <ArrowRight className="h-4 w-4" />
                     </button>
                   </div>
@@ -214,7 +214,7 @@ export default function ServicesView({ onSelectService }: ServicesViewProps) {
         </section>
       )}
 
-      {/* 3. STANDARD THERAPIES CATALOG WITH DYNAMIC CATEGORY FILTER */}
+      {/* STANDARD THERAPIES CATALOG WITH DYNAMIC CATEGORY FILTER */}
       <section className="space-y-12">
         <div className="border-b border-organic-200 pb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-6">
           <div className="space-y-2 text-left">
@@ -245,7 +245,7 @@ export default function ServicesView({ onSelectService }: ServicesViewProps) {
         {/* Standard Services Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-12">
           <AnimatePresence mode="popLayout">
-            {filteredServices.map((service, idx) => (
+            {filteredServices.map((service) => (
               <motion.div
                 layout
                 key={service.id}
@@ -274,7 +274,7 @@ export default function ServicesView({ onSelectService }: ServicesViewProps) {
                     </div>
                   </div>
 
-                  <div className="p-8 space-y-6 text-left">
+                  <div className="p-8 space-y-6">
                     <div className="space-y-2">
                       <div className="flex justify-between items-start gap-4">
                         <h3 className="font-serif text-2xl font-light text-organic-800 leading-tight">
@@ -307,10 +307,10 @@ export default function ServicesView({ onSelectService }: ServicesViewProps) {
 
                 <div className="px-8 pb-8 pt-2">
                   <button
-                    onClick={() => onSelectService(service.id)}
+                    onClick={() => onSelectService(service.name)}
                     className="w-full flex items-center justify-center gap-2 bg-organic-600 hover:bg-organic-700 text-white py-3.5 rounded-xl text-xs font-bold uppercase tracking-widest transition-all cursor-pointer shadow-sm"
                   >
-                    Select & Customize
+                    Select & Inquire
                     <ArrowRight className="h-4 w-4" />
                   </button>
                 </div>
