@@ -73,16 +73,8 @@ export default function Header({ currentTab, setCurrentTab, onBookClick }: Heade
           ))}
         </nav>
 
-        {/* Action Button & Admin Fast Link */}
+        {/* Action Button */}
         <div className="hidden md:flex items-center gap-4">
-          <button
-            onClick={() => handleNavClick("admin")}
-            className="flex items-center gap-1 text-xs font-mono uppercase tracking-wider text-organic-500 hover:text-organic-800 px-3 py-1.5 rounded-lg border border-organic-200 hover:border-organic-300 transition-colors"
-            id="header-admin-gateway"
-          >
-            <Shield className="h-3.5 w-3.5 text-organic-500" />
-            Admin
-          </button>
           <button
             onClick={onBookClick}
             className="flex items-center gap-2 bg-organic-600 hover:bg-organic-700 text-white px-6 py-3 rounded-full text-xs font-semibold uppercase tracking-widest transition-all duration-200 shadow-sm"
@@ -140,13 +132,6 @@ export default function Header({ currentTab, setCurrentTab, onBookClick }: Heade
               ))}
               
               <div className="pt-2 border-t border-organic-200 space-y-2">
-                <button
-                  onClick={() => handleNavClick("admin")}
-                  className="flex w-full items-center justify-center gap-2 border border-organic-250 py-3 rounded-xl text-xs font-mono uppercase tracking-wider text-organic-700 bg-white/50 hover:bg-white"
-                >
-                  <Shield className="h-4 w-4" />
-                  Admin Console
-                </button>
                 <button
                   onClick={() => {
                     setIsMobileMenuOpen(false);

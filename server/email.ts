@@ -19,8 +19,12 @@ export interface BookingForEmail {
 
 // Lazy initialization of transporter
 let transporter: nodemailer.Transporter | null = null;
+let smtpDisabled = false;
 
 function getTransporter() {
+  if (smtpDisabled) {
+    return null;
+  }
   if (!transporter) {
     const host = process.env.SMTP_HOST;
     const port = Number(process.env.SMTP_PORT || 587);
@@ -64,9 +68,11 @@ function handleSmtpError(
                       ));
 
   if (isAuthError) {
+    smtpDisabled = true;
+    transporter = null;
     console.error(`
 ========================================================================
-🚨 SMTP AUTHENTICATION FAILURE (Error 535) DETECTED
+🚨 SMTP AUTHENTICATION FAILURE (Error 535) DETECTED - SMTP SYSTEM DISABLED
 ========================================================================
 Your SMTP server rejected the credentials provided in your .env / secrets:
 User: ${process.env.SMTP_USER || "Not Set"}

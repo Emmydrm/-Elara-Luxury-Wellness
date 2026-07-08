@@ -166,25 +166,12 @@ export default function Footer({ setCurrentTab, onBookClick }: FooterProps) {
           </div>
         </div>
 
-        {/* Bottom Row with Copyright and Admin Button */}
+        {/* Bottom Row with Copyright */}
         <div className="mt-12 border-t border-organic-700 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-organic-400 sans">
           <p>&copy; {currentYear} ELARA Massage Therapy & Wellness. All rights reserved.</p>
           <div className="flex items-center gap-6">
             <a href="#" className="hover:text-white transition-colors">Privacy Policy</a>
             <a href="#" className="hover:text-white transition-colors">Terms of Service</a>
-            
-            {/* Separate Admin Portal Link */}
-            <button
-              onClick={() => {
-                setCurrentTab("admin");
-                window.scrollTo({ top: 0, behavior: "smooth" });
-              }}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-organic-700/50 hover:bg-organic-600 text-organic-300 hover:text-white border border-organic-600/30 transition-all duration-150"
-              id="footer-admin-link"
-            >
-              <Shield className="h-3.5 w-3.5" />
-              <span>Admin Portal</span>
-            </button>
           </div>
         </div>
       </div>

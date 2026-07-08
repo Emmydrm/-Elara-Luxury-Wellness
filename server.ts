@@ -19,67 +19,8 @@ const db = initializeFirestore(app, {
   ignoreUndefinedProperties: true
 }, firebaseConfig.firestoreDatabaseId);
 
-// Interfaces
-interface Booking {
-  id: string;
-  fullName: string;
-  email: string;
-  phone: string;
-  country: string;
-  city: string;
-  serviceSelected: string;
-  appointmentDate: string;
-  appointmentTime: string;
-  healthInformation?: string;
-  notes?: string;
-  paymentMethod: "apple_gift_card" | "crypto";
-  receiptImageUrl: string;
-  bookingStatus: "Pending" | "Payment Under Review" | "Approved" | "Scheduled" | "Completed" | "Rejected" | "Pending Verification" | "Under Review" | "Additional Information Required";
-  submissionDate: string;
-  
-  // Premium Special Requests
-  therapist?: string;
-  treatmentStyle?: string;
-  pressureLevel?: string;
-  areasOfAttention?: string;
-  medicalConsiderations?: string;
-  additionalInstructions?: string;
-  customizationOptions?: string[];
-
-  // Apple Gift Card detailed fields
-  giftCardValue?: number;
-  giftCardCurrency?: string;
-  giftCardType?: string;
-  giftCardPurchaseDate?: string;
-  giftCardFrontUrl?: string;
-  giftCardBackUrl?: string;
-  internalNotes?: string;
-
-  // Explicit Base64 properties for production project compatibility
-  bookingId?: string; // mapping parameter
-  customerName?: string; // mapping parameter
-  giftCardFrontBase64?: string;
-  giftCardBackBase64?: string;
-  cryptoReceiptBase64?: string;
-
-  // Notification Statuses
-  confirmationEmailSent?: boolean;
-  reminderEmailSent?: boolean;
-
-  // Real-time communication and scheduling updates
-  assignedTherapist?: string;
-  customerNotes?: string;
-  customerDeskMessage?: string;
-  lastUpdated?: string;
-  updatedAt?: string;
-}
-
-interface AdminLog {
-  id: string;
-  timestamp: string;
-  message: string;
-  type: "info" | "success" | "warning" | "danger";
-}
+// Interfaces and Service Definitions imported from single source of truth
+import { AVAILABLE_SERVICES, SPECIAL_TREATMENTS, Booking, AdminLog } from "./src/types";
 
 // Cloud Database Helper Functions using Client SDK - Direct & Primary Persistence
 async function getBookings(): Promise<Booking[]> {
@@ -129,7 +70,7 @@ async function startServer() {
     res.json({ status: "ok", time: new Date().toISOString() });
   });
 
-  // Create booking request (Public)
+  // Create booking request (Public Onboarding Phase)
   app.post("/api/bookings", async (req, res) => {
     try {
       const {
@@ -143,16 +84,6 @@ async function startServer() {
         appointmentTime,
         healthInformation,
         notes,
-        paymentMethod,
-        receiptFile, // Expecting { name: string, type: string, base64: string } for crypto
-        
-        // Apple Gift Card detailed fields
-        giftCardValue,
-        giftCardCurrency,
-        giftCardType,
-        giftCardPurchaseDate,
-        giftCardFrontFile,
-        giftCardBackFile,
         
         // Premium fields
         therapist,
@@ -164,49 +95,25 @@ async function startServer() {
         customizationOptions
       } = req.body;
 
-      if (!fullName || !email || !phone || !country || !city || !serviceSelected || !appointmentDate || !appointmentTime || !paymentMethod) {
+      if (!fullName || !email || !phone || !country || !city || !serviceSelected || !appointmentDate || !appointmentTime) {
         return res.status(400).json({ error: "Missing required booking details." });
       }
 
-      // Generate clean ID
+      // Generate clean IDs
       const bookingId = `book_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`;
-      console.log(`[ApiBooking] Processing new booking request for guest: ${fullName}, ID: ${bookingId}, Method: ${paymentMethod}`);
+      const customerId = `cust_${Date.now()}_${Math.random().toString(36).substr(2, 4)}`;
+      const cleanName = fullName.toLowerCase().replace(/[^a-z0-9]/g, "").substring(0, 10);
+      const randomNum = Math.floor(100 + Math.random() * 900);
+      const username = cleanName ? `${cleanName}${randomNum}` : `user${randomNum}`;
+      const temporaryPassword = Math.random().toString(36).substring(2, 8).toUpperCase();
 
-      let receiptImageUrl = "";
-      let giftCardFrontUrl = "";
-      let giftCardBackUrl = "";
+      console.log(`[ApiBooking] Processing new onboarding booking request for guest: ${fullName}, ID: ${bookingId}, Username: ${username}`);
 
-      let giftCardFrontBase64 = "";
-      let giftCardBackBase64 = "";
-      let cryptoReceiptBase64 = "";
-
-      if (paymentMethod === "apple_gift_card") {
-        if (!giftCardFrontFile || !giftCardFrontFile.base64) {
-          console.error(`[ApiBooking] Error: Missing front face of the Apple Gift Card.`);
-          return res.status(400).json({ error: "Front Image of Gift Card is required." });
-        }
-        
-        console.log(`[ApiBooking] Processing front image of gift card as direct compressed Base64...`);
-        giftCardFrontUrl = giftCardFrontFile.base64;
-        giftCardFrontBase64 = giftCardFrontFile.base64;
-        receiptImageUrl = giftCardFrontUrl; // Fallback URL
-
-        // Processing back image (optional)
-        if (giftCardBackFile && giftCardBackFile.base64) {
-          console.log(`[ApiBooking] Processing back image of gift card as direct compressed Base64...`);
-          giftCardBackUrl = giftCardBackFile.base64;
-          giftCardBackBase64 = giftCardBackFile.base64;
-        }
-      } else {
-        if (!receiptFile || !receiptFile.base64) {
-          console.error(`[ApiBooking] Error: Missing crypto payment receipt.`);
-          return res.status(400).json({ error: "Payment receipt image is required." });
-        }
-
-        console.log(`[ApiBooking] Processing cryptocurrency receipt image as direct compressed Base64...`);
-        receiptImageUrl = receiptFile.base64;
-        cryptoReceiptBase64 = receiptFile.base64;
-      }
+      // Extract service price and duration
+      const selectedServiceObj = AVAILABLE_SERVICES.find(s => s.name === serviceSelected) || 
+                                  SPECIAL_TREATMENTS.find(s => s.name === serviceSelected);
+      const servicePrice = serviceSelected === "Customized Treatment Plan" ? 160 : (selectedServiceObj?.price || 110);
+      const serviceDuration = serviceSelected === "Customized Treatment Plan" ? "90 Minutes" : (selectedServiceObj?.duration || "60 Minutes");
 
       const newBooking: Booking = {
         id: bookingId,
@@ -220,46 +127,64 @@ async function startServer() {
         appointmentTime,
         healthInformation: healthInformation || "",
         notes: notes || "",
-        paymentMethod,
-        receiptImageUrl,
-        bookingStatus: paymentMethod === "apple_gift_card" ? "Pending Verification" : "Pending",
+        paymentMethod: "awaiting_selection",
+        receiptImageUrl: "",
+        bookingStatus: "Awaiting Payment",
         submissionDate: new Date().toISOString(),
+        username,
+        temporaryPassword,
+        customerId,
+        bookingId,
         
         // Premium Fields Mapping
-        therapist: therapist || "",
-        treatmentStyle: treatmentStyle || "",
-        pressureLevel: pressureLevel || "",
+        therapist: therapist || "No Preference",
+        treatmentStyle: treatmentStyle || "No Preference",
+        pressureLevel: pressureLevel || "Medium",
         areasOfAttention: areasOfAttention || "",
         medicalConsiderations: medicalConsiderations || "",
         additionalInstructions: additionalInstructions || "",
         customizationOptions: customizationOptions || [],
-
-        // Apple Gift Card detailed fields mapping
-        giftCardValue: paymentMethod === "apple_gift_card" ? Number(giftCardValue) : undefined,
-        giftCardCurrency: paymentMethod === "apple_gift_card" ? giftCardCurrency : undefined,
-        giftCardType: paymentMethod === "apple_gift_card" ? giftCardType : undefined,
-        giftCardPurchaseDate: paymentMethod === "apple_gift_card" ? giftCardPurchaseDate : undefined,
-        giftCardFrontUrl: giftCardFrontUrl || undefined,
-        giftCardBackUrl: giftCardBackUrl || undefined,
         internalNotes: "",
 
-        // Explicit Base64 properties for production project compatibility
-        bookingId,
+        // Explicit legacy fields for production project compatibility
         customerName: fullName,
-        giftCardFrontBase64: giftCardFrontBase64 || undefined,
-        giftCardBackBase64: giftCardBackBase64 || undefined,
-        cryptoReceiptBase64: cryptoReceiptBase64 || undefined
+
+        // Nested schema mapping
+        bookingDetails: {
+          serviceSelected,
+          duration: serviceDuration,
+          price: servicePrice
+        },
+        customerDetails: {
+          fullName,
+          email,
+          phone,
+          country,
+          city,
+          healthInformation: healthInformation || "",
+          notes: notes || ""
+        },
+        appointmentDetails: {
+          appointmentDate,
+          appointmentTime,
+          therapist: therapist || "No Preference",
+          treatmentStyle: treatmentStyle || "No Preference",
+          pressureLevel: pressureLevel || "Medium",
+          areasOfAttention: areasOfAttention || "",
+          medicalConsiderations: medicalConsiderations || "",
+          additionalInstructions: additionalInstructions || "",
+          customizationOptions: customizationOptions || []
+        },
+        paymentVerification: {
+          paymentMethod: "awaiting_selection",
+          verificationStatus: "Awaiting Payment"
+        }
       };
 
       await saveBooking(newBooking);
 
       // Log activity (which triggers admin notification)
-      await addLog(`New booking request submitted by ${fullName} for ${serviceSelected}`, "info");
-      if (paymentMethod === "apple_gift_card") {
-        await addLog(`Apple Gift Card verification details submitted for booking ${bookingId}. Value: ${giftCardCurrency} ${giftCardValue}`, "success");
-      } else {
-        await addLog(`Payment receipt uploaded for booking ${bookingId} (Cryptocurrency)`, "success");
-      }
+      await addLog(`New intake booking created for guest ${fullName} (${serviceSelected}) - Awaiting Payment`, "info");
 
       // Send confirmation email asynchronously and update sent state
       sendConfirmationEmail(newBooking, addLog).then(async (success) => {
@@ -280,9 +205,94 @@ async function startServer() {
         console.error("Error sending confirmation email in background:", err);
       });
 
-      res.status(201).json({ success: true, booking: newBooking });
+      res.status(201).json({ success: true, booking: newBooking, customerId, secureAccessToken: bookingId });
     } catch (err: any) {
       console.error("Booking error:", err);
+      res.status(500).json({ error: err.message || "Internal server error" });
+    }
+  });
+
+  // Submit/Update Payment Verification details (Public / User Dashboard Phase)
+  app.post("/api/bookings/:id/payment", async (req, res) => {
+    const { id } = req.params;
+    try {
+      const {
+        paymentMethod,
+        // Apple Gift Card details
+        giftCardValue,
+        giftCardCurrency,
+        giftCardType,
+        giftCardCode,
+        // Crypto details
+        cryptoTxHash,
+        walletUsed,
+        cryptoNetwork
+      } = req.body;
+
+      if (!paymentMethod || (paymentMethod !== "apple_gift_card" && paymentMethod !== "crypto")) {
+        return res.status(400).json({ error: "Invalid payment method selected." });
+      }
+
+      const docRef = doc(db, "bookings", id);
+      const docSnap = await getDoc(docRef);
+      if (!docSnap.exists()) {
+        return res.status(404).json({ error: "Booking record not found." });
+      }
+
+      const booking = docSnap.data() as Booking;
+
+      if (paymentMethod === "apple_gift_card") {
+        if (!giftCardValue) {
+          return res.status(400).json({ error: "Apple Gift Card value is required." });
+        }
+        if (!giftCardCode) {
+          return res.status(400).json({ error: "Apple Gift Card Code is required." });
+        }
+      } else if (paymentMethod === "crypto") {
+        if (!cryptoTxHash) {
+          return res.status(400).json({ error: "Cryptocurrency transaction hash (TxHash) is required." });
+        }
+      }
+
+      const now = new Date().toISOString();
+      const updatedFields: any = {
+        paymentMethod,
+        bookingStatus: "Pending Verification",
+        lastUpdated: now,
+        updatedAt: now,
+        verificationStatus: "Pending",
+
+        // Apple Gift Card flat fields
+        giftCardValue: paymentMethod === "apple_gift_card" ? Number(giftCardValue) : undefined,
+        giftCardCurrency: paymentMethod === "apple_gift_card" ? giftCardCurrency : undefined,
+        giftCardType: paymentMethod === "apple_gift_card" ? giftCardType : undefined,
+        giftCardCode: paymentMethod === "apple_gift_card" ? giftCardCode : undefined,
+        cryptoTxHash: paymentMethod === "crypto" ? cryptoTxHash : undefined,
+        walletUsed: paymentMethod === "crypto" ? walletUsed : undefined,
+        cryptoNetwork: paymentMethod === "crypto" ? cryptoNetwork : undefined,
+
+        // Update nested structures for backward compatibility
+        paymentVerification: {
+          paymentMethod,
+          giftCardValue: paymentMethod === "apple_gift_card" ? Number(giftCardValue) : undefined,
+          giftCardCurrency: paymentMethod === "apple_gift_card" ? giftCardCurrency : undefined,
+          giftCardType: paymentMethod === "apple_gift_card" ? giftCardType : undefined,
+          voucherCode: paymentMethod === "apple_gift_card" ? giftCardCode : undefined,
+          cryptoTxHash: paymentMethod === "crypto" ? cryptoTxHash : undefined,
+          walletUsed: paymentMethod === "crypto" ? walletUsed : undefined,
+          cryptoNetwork: paymentMethod === "crypto" ? cryptoNetwork : undefined,
+          verificationStatus: "Pending"
+        }
+      };
+
+      await updateDoc(docRef, updatedFields);
+
+      // Log activity
+      await addLog(`User ${booking.fullName || booking.customerName || "Guest"} submitted payment details for booking ${id} (${paymentMethod})`, "success");
+
+      res.json({ success: true, booking: { ...booking, ...updatedFields } });
+    } catch (err: any) {
+      console.error("[ApiBookingPayment] Update payment details error:", err);
       res.status(500).json({ error: err.message || "Internal server error" });
     }
   });
@@ -345,7 +355,8 @@ async function startServer() {
 
     const validStatuses = [
       "Pending", "Payment Under Review", "Approved", "Scheduled", "Completed", "Rejected",
-      "Pending Verification", "Under Review", "Additional Information Required"
+      "Pending Verification", "Under Review", "Additional Information Required",
+      "Pending Review", "Pending Payment", "Payment Verification"
     ];
     if (status && !validStatuses.includes(status)) {
       return res.status(400).json({ error: "Invalid booking status" });

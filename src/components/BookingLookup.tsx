@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { motion } from "motion/react";
-import { Search, ShieldAlert, Mail, Key, Loader2, Sparkles } from "lucide-react";
-import { doc, getDoc } from "firebase/firestore";
+import { Search, ShieldAlert, Mail, Key, Loader2, Sparkles, User } from "lucide-react";
+import { doc, getDoc, collection, query, where, getDocs } from "firebase/firestore";
 import { db, handleFirestoreError, OperationType } from "../firebase";
 
 interface BookingLookupProps {
@@ -9,8 +9,8 @@ interface BookingLookupProps {
 }
 
 export default function BookingLookup({ onLoginSuccess }: BookingLookupProps) {
-  const [email, setEmail] = useState("");
-  const [bookingId, setBookingId] = useState("");
+  const [identifier, setIdentifier] = useState("");
+  const [passwordOrId, setPasswordOrId] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -18,56 +18,84 @@ export default function BookingLookup({ onLoginSuccess }: BookingLookupProps) {
     e.preventDefault();
     setError(null);
 
-    const cleanEmail = email.trim().toLowerCase();
-    const cleanBookingId = bookingId.trim();
+    const cleanIdentifier = identifier.trim();
+    const cleanPasswordOrId = passwordOrId.trim();
 
-    if (!cleanEmail || !cleanBookingId) {
-      setError("Please provide both your email address and unique Booking ID.");
+    if (!cleanIdentifier || !cleanPasswordOrId) {
+      setError("Please provide your Username/Email and Password/Booking ID.");
       return;
     }
 
     setLoading(true);
 
     try {
-      // Validate that booking ID exists and meets ID criteria
-      if (!cleanBookingId.match(/^[a-zA-Z0-9_\-]+$/)) {
-        throw new Error("Invalid booking ID format.");
-      }
+      console.log(`[UserLookup] Processing portal login for identifier: ${cleanIdentifier}`);
 
-      console.log(`[UserLookup] Attempting to retrieve booking: ${cleanBookingId}`);
-      const docRef = doc(db, "bookings", cleanBookingId);
+      // Case 1: Check if it is a Username & Password login
+      const q = query(
+        collection(db, "bookings"),
+        where("username", "==", cleanIdentifier),
+        where("temporaryPassword", "==", cleanPasswordOrId)
+      );
       
-      let docSnap;
+      let querySnap;
       try {
-        docSnap = await getDoc(docRef);
+        querySnap = await getDocs(q);
       } catch (firestoreErr) {
-        // Enforce Skill mandated error reporting
-        handleFirestoreError(firestoreErr, OperationType.GET, `bookings/${cleanBookingId}`);
-        return; // handleFirestoreError will throw, but satisfies TS
+        handleFirestoreError(firestoreErr, OperationType.GET, `bookings-username-query`);
+        return;
       }
 
-      if (docSnap && docSnap.exists()) {
+      if (querySnap && !querySnap.empty) {
+        const docSnap = querySnap.docs[0];
         const data = docSnap.data();
-        const bookingEmail = (data.email || "").trim().toLowerCase();
-
-        if (bookingEmail === cleanEmail) {
-          console.log(`[UserLookup] Success: Match found for booking ID ${cleanBookingId}`);
-          
-          // Save credentials to localStorage for persist session
-          localStorage.setItem("elara_user_email", cleanEmail);
-          localStorage.setItem("elara_user_booking_id", cleanBookingId);
-          
-          onLoginSuccess(data);
-        } else {
-          console.warn(`[UserLookup] Error: Email mismatch for booking ID ${cleanBookingId}`);
-          setError("Invalid email address or Booking ID. Please verify your entries.");
-        }
-      } else {
-        console.warn(`[UserLookup] Error: No booking record found for ID ${cleanBookingId}`);
-        setError("No wellness booking found matching that ID. Please check your spelling.");
+        console.log(`[UserLookup] Success: Match found via username ${cleanIdentifier}`);
+        
+        // Save credentials to localStorage to persist session
+        localStorage.setItem("elara_user_email", data.email);
+        localStorage.setItem("elara_user_booking_id", data.id);
+        
+        onLoginSuccess(data);
+        setLoading(false);
+        return;
       }
+
+      // Case 2: Fallback to Legacy/Email and Booking ID lookup
+      if (cleanPasswordOrId.match(/^[a-zA-Z0-9_\-]+$/)) {
+        console.log(`[UserLookup] Fallback: Checking legacy Booking ID ${cleanPasswordOrId}`);
+        const docRef = doc(db, "bookings", cleanPasswordOrId);
+        let docSnap;
+        try {
+          docSnap = await getDoc(docRef);
+        } catch (firestoreErr) {
+          handleFirestoreError(firestoreErr, OperationType.GET, `bookings/${cleanPasswordOrId}`);
+          return;
+        }
+
+        if (docSnap && docSnap.exists()) {
+          const data = docSnap.data();
+          const bookingEmail = (data.email || "").trim().toLowerCase();
+          const targetEmail = cleanIdentifier.toLowerCase();
+
+          if (bookingEmail === targetEmail) {
+            console.log(`[UserLookup] Success: Legacy match found for booking ID ${cleanPasswordOrId}`);
+            
+            // Save credentials to localStorage to persist session
+            localStorage.setItem("elara_user_email", bookingEmail);
+            localStorage.setItem("elara_user_booking_id", cleanPasswordOrId);
+            
+            onLoginSuccess(data);
+            setLoading(false);
+            return;
+          }
+        }
+      }
+
+      // If both cases fail, return unauthorized
+      console.warn(`[UserLookup] Error: Authentication failed for identifier ${cleanIdentifier}`);
+      setError("Invalid credentials. Please verify your Username/Email and Password.");
     } catch (err: any) {
-      console.error("[UserLookup] Search exception occurred:", err);
+      console.error("[UserLookup] Login exception occurred:", err);
       setError(err.message || "An unexpected security or network error occurred. Please try again.");
     } finally {
       setLoading(false);
@@ -107,44 +135,44 @@ export default function BookingLookup({ onLoginSuccess }: BookingLookupProps) {
         )}
 
         <form onSubmit={handleLookup} className="space-y-5 text-left">
-          {/* Email input */}
+          {/* Username or Email Input */}
           <div className="space-y-1.5">
             <label className="block text-xs font-mono uppercase tracking-wider text-organic-600 font-semibold">
-              Email Address
+              Username or Email
             </label>
             <div className="relative">
               <span className="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-organic-400">
-                <Mail className="h-4.5 w-4.5" />
+                <User className="h-4.5 w-4.5" />
               </span>
               <input
-                type="email"
+                type="text"
                 required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
+                placeholder="Username or you@example.com"
                 className="w-full bg-[#FBFBFA] border border-organic-200 rounded-2xl py-3 pl-11 pr-4 text-sm text-organic-800 placeholder-organic-350 focus:border-organic-500 focus:outline-none focus:ring-1 focus:ring-organic-500 transition-all shadow-sm"
-                id="lookup-input-email"
+                id="lookup-input-identifier"
               />
             </div>
           </div>
 
-          {/* Booking ID input */}
+          {/* Password or Booking ID Input */}
           <div className="space-y-1.5">
             <label className="block text-xs font-mono uppercase tracking-wider text-organic-600 font-semibold">
-              Booking ID
+              Temporary Password or Booking ID
             </label>
             <div className="relative">
               <span className="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-organic-400">
                 <Key className="h-4.5 w-4.5" />
               </span>
               <input
-                type="text"
+                type="password"
                 required
-                value={bookingId}
-                onChange={(e) => setBookingId(e.target.value)}
-                placeholder="book_xxxxxx"
+                value={passwordOrId}
+                onChange={(e) => setPasswordOrId(e.target.value)}
+                placeholder="Your Password or book_xxxxxx"
                 className="w-full bg-[#FBFBFA] border border-organic-200 rounded-2xl py-3 pl-11 pr-4 text-sm text-organic-800 placeholder-organic-350 focus:border-organic-500 focus:outline-none focus:ring-1 focus:ring-organic-500 transition-all shadow-sm"
-                id="lookup-input-id"
+                id="lookup-input-password"
               />
             </div>
           </div>
@@ -159,7 +187,7 @@ export default function BookingLookup({ onLoginSuccess }: BookingLookupProps) {
             {loading ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Searching Sanctuary...
+                Accessing Sanctuary...
               </>
             ) : (
               <>

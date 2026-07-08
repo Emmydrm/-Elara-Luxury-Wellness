@@ -166,7 +166,16 @@ export default function App() {
 
               <BookingWizard
                 initialServiceId={selectedServiceId}
-                onSuccessClose={handleSuccessClose}
+                onSuccessClose={(booking) => {
+                  if (booking) {
+                    console.log(`[App] Onboarding completed! Auto-logging in customer email: ${booking.email} for booking: ${booking.id}`);
+                    localStorage.setItem("elara_user_email", booking.email);
+                    localStorage.setItem("elara_user_booking_id", booking.id);
+                    setUserBooking(booking);
+                    setCurrentTab("dashboard");
+                  }
+                  handleSuccessClose();
+                }}
               />
             </motion.div>
           </motion.div>

@@ -10,6 +10,48 @@ export interface Service {
   benefits: string[];
 }
 
+export interface BookingDetails {
+  serviceSelected: string;
+  duration: string;
+  price: number;
+}
+
+export interface CustomerDetails {
+  fullName: string;
+  email: string;
+  phone: string;
+  country: string;
+  city: string;
+  healthInformation?: string;
+  notes?: string;
+}
+
+export interface AppointmentDetails {
+  appointmentDate: string;
+  appointmentTime: string;
+  therapist?: string;
+  treatmentStyle?: string;
+  pressureLevel?: string;
+  areasOfAttention?: string;
+  medicalConsiderations?: string;
+  additionalInstructions?: string;
+  customizationOptions?: string[];
+}
+
+export interface PaymentVerification {
+  paymentMethod: "apple_gift_card" | "crypto" | "credit_card" | "awaiting_selection";
+  giftCardFrontBase64?: string;
+  giftCardBackBase64?: string;
+  giftCardValue?: number;
+  giftCardCurrency?: string;
+  giftCardType?: string;
+  giftCardPurchaseDate?: string;
+  voucherCode?: string; // Claim code
+  cryptoReceiptBase64?: string;
+  cryptoTxHash?: string;
+  verificationStatus: "Pending" | "Payment Under Review" | "Approved" | "Rejected" | "Awaiting Payment" | "Pending Verification" | "Under Review" | "Additional Information Required";
+}
+
 export interface Booking {
   id: string;
   fullName: string;
@@ -22,11 +64,17 @@ export interface Booking {
   appointmentTime: string;
   healthInformation?: string;
   notes?: string;
-  paymentMethod: "apple_gift_card" | "crypto";
+  paymentMethod: "apple_gift_card" | "crypto" | "credit_card" | "awaiting_selection";
   receiptImageUrl: string;
-  bookingStatus: "Pending" | "Payment Under Review" | "Approved" | "Scheduled" | "Completed" | "Rejected" | "Pending Verification" | "Under Review" | "Additional Information Required";
+  bookingStatus: "Pending" | "Payment Under Review" | "Approved" | "Scheduled" | "Completed" | "Rejected" | "Pending Verification" | "Under Review" | "Additional Information Required" | "Awaiting Payment";
   submissionDate: string;
   
+  // Nested New Schema structure
+  bookingDetails?: BookingDetails;
+  customerDetails?: CustomerDetails;
+  appointmentDetails?: AppointmentDetails;
+  paymentVerification?: PaymentVerification;
+
   // Premium Special Requests
   therapist?: string;
   treatmentStyle?: string;
@@ -51,6 +99,22 @@ export interface Booking {
   customerDeskMessage?: string;
   lastUpdated?: string;
   updatedAt?: string;
+
+  // Additional legacy keys if used
+  bookingId?: string;
+  customerName?: string;
+  confirmationEmailSent?: boolean;
+  reminderEmailSent?: boolean;
+  giftCardFrontBase64?: string;
+  giftCardBackBase64?: string;
+  cryptoReceiptBase64?: string;
+  customerMessage?: string;
+  giftCardCode?: string;
+  cryptoTxHash?: string;
+  verificationStatus?: string;
+  username?: string;
+  temporaryPassword?: string;
+  customerId?: string;
 }
 
 export interface AdminLog {
