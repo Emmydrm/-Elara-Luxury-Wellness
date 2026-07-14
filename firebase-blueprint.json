@@ -51,7 +51,10 @@
         },
         "paymentMethod": {
           "type": "string",
-          "enum": ["apple_gift_card", "crypto"],
+          "enum": [
+            "apple_gift_card",
+            "crypto"
+          ],
           "description": "The selected payment option."
         },
         "receiptImageUrl": {
@@ -199,11 +202,85 @@
         },
         "type": {
           "type": "string",
-          "enum": ["info", "success", "warning", "danger"],
+          "enum": [
+            "info",
+            "success",
+            "warning",
+            "danger"
+          ],
           "description": "The category classification of the activity log."
         }
       },
-      "required": ["id", "timestamp", "message", "type"]
+      "required": [
+        "id",
+        "timestamp",
+        "message",
+        "type"
+      ]
+    },
+    "ConsultationRequest": {
+      "title": "ConsultationRequest",
+      "description": "A public consultation inquiry submitted from the contact form.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique consultation request identifier."
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Guest full name."
+        },
+        "email": {
+          "type": "string",
+          "description": "Guest email address."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Optional phone number."
+        },
+        "service": {
+          "type": "string",
+          "description": "Requested wellness service or consultation topic."
+        },
+        "message": {
+          "type": "string",
+          "description": "Guest consultation message."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "New",
+            "Contacted",
+            "Scheduled",
+            "Completed"
+          ],
+          "description": "Admin workflow status."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO timestamp when the request was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp when the request was last updated."
+        },
+        "source": {
+          "type": "string",
+          "description": "Submission source, usually contact_form."
+        }
+      },
+      "required": [
+        "id",
+        "fullName",
+        "email",
+        "service",
+        "message",
+        "status",
+        "createdAt",
+        "updatedAt",
+        "source"
+      ]
     }
   },
   "firestore": {
@@ -214,6 +291,10 @@
     "/logs/{logId}": {
       "schema": "AdminLog",
       "description": "Saves secure admin activities and system triggers."
+    },
+    "/consultationRequests/{requestId}": {
+      "schema": "ConsultationRequest",
+      "description": "Stores contact-form consultation inquiries for the admin portal."
     }
   }
 }

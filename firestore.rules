@@ -19,6 +19,10 @@ service cloud.firestore {
       return resource.data;
     }
 
+    function isAdmin() {
+      return request.auth != null && request.auth.token.admin == true;
+    }
+
     // Hardened Entity Validation for Booking Creation
     function isValidBooking(data) {
       return data.id is string && data.id.size() <= 128
@@ -54,19 +58,35 @@ service cloud.firestore {
         && (data.get('internalNotes', '') is string && data.get('internalNotes', '').size() <= 5000);
     }
 
+    function isValidConsultation(data) {
+      return data.id is string && data.id.size() <= 128
+        && data.fullName is string && data.fullName.size() <= 128
+        && data.email is string && data.email.size() <= 128
+        && data.phone is string && data.phone.size() <= 64
+        && data.service is string && data.service.size() <= 128
+        && data.message is string && data.message.size() <= 5000
+        && data.status is string && (data.status == 'New' || data.status == 'Contacted' || data.status == 'Scheduled' || data.status == 'Completed')
+        && data.createdAt is string && data.createdAt.size() <= 64
+        && data.updatedAt is string && data.updatedAt.size() <= 64
+        && data.source == 'contact_form';
+    }
+
+    // Consultation request rules
+    match /consultationRequests/{requestId} {
+      allow create: if isValidId(requestId) && requestId == incoming().id && isValidConsultation(incoming());
+      allow read, update, delete: if isAdmin();
+    }
+
     // Bookings collection rules
     match /bookings/{bookingId} {
       // Validate document ID size and structure to prevent ID poisoning
       allow create: if isValidId(bookingId) && bookingId == incoming().id && isValidBooking(incoming());
       
-      // Allow get for clients/admins with secure, unguessable IDs
-      allow get: if isValidId(bookingId);
+      // Admin dashboard access is server-side or Firebase-admin claim protected.
+      allow read, delete: if isAdmin();
       
-      // Updates must satisfy structural constraints and preserve core fields
-      allow update: if isValidId(bookingId) && isValidBookingUpdate(incoming());
-      
-      // Delete permission for administrative cleanup
-      allow delete: if isValidId(bookingId);
+      // Updates must satisfy structural constraints and preserve core fields, or come from admins.
+      allow update: if isAdmin() || (isValidId(bookingId) && isValidBookingUpdate(incoming()));
     }
 
     // Logs collection rules
@@ -76,7 +96,7 @@ service cloud.firestore {
         && incoming().timestamp is string && incoming().timestamp.size() <= 64
         && incoming().type is string && incoming().type.size() <= 32;
         
-      allow read, update, delete: if isValidId(logId);
+      allow read, update, delete: if isAdmin();
     }
   }
 }
