@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import Header from "./components/Header";
 import Footer from "./components/Footer";
@@ -7,10 +7,24 @@ import AboutView from "./components/AboutView";
 import ServicesView from "./components/ServicesView";
 import HowItWorksView from "./components/HowItWorksView";
 import ContactView from "./components/ContactView";
+import OnboardingFlow from "./components/OnboardingFlow";
+import AdminView from "./components/AdminView";
 
 export default function App() {
   const [currentTab, setCurrentTab] = useState<string>("home");
   const [prefilledSubject, setPrefilledSubject] = useState<string>("");
+
+  useEffect(() => {
+    const syncAdminHash = () => {
+      if (window.location.hash === "#admin") {
+        setCurrentTab("admin");
+      }
+    };
+
+    syncAdminHash();
+    window.addEventListener("hashchange", syncAdminHash);
+    return () => window.removeEventListener("hashchange", syncAdminHash);
+  }, []);
 
   const handleBookClick = () => {
     setPrefilledSubject("");
@@ -48,6 +62,8 @@ export default function App() {
             clearPrefilledSubject={() => setPrefilledSubject("")}
           />
         );
+      case "admin":
+        return <AdminView />;
       default:
         return (
           <HomeView
@@ -84,10 +100,14 @@ export default function App() {
       </main>
 
       {/* Brand Footer */}
-      <Footer
-        setCurrentTab={setCurrentTab}
-        onBookClick={handleBookClick}
-      />
+      {currentTab !== "admin" && (
+        <Footer
+          setCurrentTab={setCurrentTab}
+          onBookClick={handleBookClick}
+        />
+      )}
+
+      <OnboardingFlow />
     </div>
   );
 }
